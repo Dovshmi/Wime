@@ -12,6 +12,13 @@ import (
 func solveLab(p *Pet, kind string) {
 	p.NetworkCommand("configure terminal")
 	switch kind {
+	case "routewrong":
+		p.NetworkCommand("no ip route 0.0.0.0 0.0.0.0 " + p.wrongGateway())
+		p.NetworkCommand("ip route 0.0.0.0 0.0.0.0 " + p.gateway())
+	case "dhcp":
+		p.NetworkCommand("ip dhcp pool bagir")
+		p.NetworkCommand("network 10.0.0.0 255.255.255.0")
+		p.NetworkCommand("default-router 10.0.0.1")
 	case "ping":
 		p.NetworkCommand("ip route 0.0.0.0 0.0.0.0 " + p.gateway())
 	case "admin":
@@ -21,7 +28,9 @@ func solveLab(p *Pet, kind string) {
 		p.NetworkCommand("ip name-server 8.8.8.8")
 	}
 	p.NetworkCommand("end")
-	if kind == "dns" {
+	if kind == "dhcp" {
+		p.NetworkCommand("renew client")
+	} else if kind == "dns" {
 		p.NetworkCommand("ping example.com")
 	} else {
 		p.NetworkCommand("ping 8.8.8.8")

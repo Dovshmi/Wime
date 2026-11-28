@@ -33,7 +33,7 @@ func TestAllIncidents(t *testing.T) {
 				}
 				fix = "channel 11"
 			}
-			if d.Kind == "ping" || d.Kind == "admin" || d.Kind == "dns" {
+			if d.Kind == "ping" || d.Kind == "admin" || d.Kind == "dns" || d.Kind == "routewrong" || d.Kind == "dhcp" {
 				solveLab(&p, d.Kind)
 			} else {
 				p.NetworkCommand(fix)

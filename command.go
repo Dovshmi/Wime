@@ -10,7 +10,7 @@ func init() {
 	for _, it := range Items {
 		commandList = append(commandList, "buy "+it.ID)
 	}
-	commandList = append(commandList, "mission", "claim", "lab", "face stock")
+	commandList = append(commandList, "mission", "claim", "lab", "face stock", "show ip dhcp pool", "show ip dhcp binding", "ip dhcp pool bagir", "renew client", "no ip route 0.0.0.0 0.0.0.0", "conf t", "int gi0/0", "exit")
 }
 func normalize(s string) string {
 	return strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(strings.ToLower(s)), "/")), " ")
@@ -27,7 +27,7 @@ func parseCommand(s string) Command {
 		return Command{"network", normalize(s)}
 	}
 	if isLabCommand(normalize(s)) {
-		return Command{"network", normalize(s)}
+		return Command{"network", canonicalLab(s)}
 	}
 	if k == "channel" {
 		return Command{"network", "channel " + arg}

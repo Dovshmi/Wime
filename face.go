@@ -61,8 +61,5 @@ func (p *Pet) Face(anim string, ms int64) string {
 	if ms%9600 > 8700 {
 		return "curious"
 	}
-	if ms%3700 < 140 {
-		return "blink"
-	}
 	return "happy"
 }

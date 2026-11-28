@@ -15,6 +15,8 @@ type Incident struct {
 	Mode           string `json:"mode,omitempty"`
 	Step           int    `json:"step,omitempty"`
 	Gateway        string `json:"gateway,omitempty"`
+	RouteRemoved   bool   `json:"route_removed,omitempty"`
+	DHCPNetwork    bool   `json:"dhcp_network,omitempty"`
 	Stolen         int    `json:"stolen,omitempty"`
 }
 type FaultDef struct {
@@ -23,14 +25,16 @@ type FaultDef struct {
 }
 
 var Faults = []FaultDef{
-	{"wifi", "WI-FI INTERFERENCE", "Wi-Fi retries rising.", "show wifi; channel 1/6/11", "channel", 22},
-	{"ping", "WAN UNREACHABLE", "8.8.8.8: request timed out.", "show ip route", "config-route", 20},
-	{"sfp", "SFP DISCONNECTED", "Optical link down / LOS.", "show interfaces; reseat sfp", "reseat sfp", 15},
+	{"wifi", "WI-FI INTERFERENCE", "Wi-Fi retries rising.", "show wifi; channel 1/6/11", "channel", 18},
+	{"ping", "WAN UNREACHABLE", "8.8.8.8: request timed out.", "show ip route", "config-route", 15},
+	{"sfp", "SFP DISCONNECTED", "Optical link down / LOS.", "show interfaces; reseat sfp", "reseat sfp", 12},
 	{"power", "POWER OUTAGE", "Mains power lost. Battery running.", "show power; restore power", "restore power", 10},
 	{"army", "LOCAL RF INTERFERENCE", "Simulated military RF noise nearby.", "show wifi; channel 1/6/11", "channel", 9},
 	{"malware", "MALWARE DETECTED", "CPU busy; cache overloaded.", "scan; quarantine", "quarantine", 5},
-	{"admin", "INTERFACE DOWN", "WAN interface disabled.", "show ip interface brief", "config-interface", 10},
-	{"dns", "DNS FAILURE", "Web names fail; IP may work.", "show hosts", "config-dns", 8},
+	{"admin", "INTERFACE DOWN", "WAN interface disabled.", "show ip interface brief", "config-interface", 9},
+	{"dns", "DNS FAILURE", "Web names fail; IP may work.", "show hosts", "config-dns", 7},
+	{"routewrong", "WAN UNREACHABLE", "Internet pings time out; local gateway responds.", "show ip route", "config-route", 8},
+	{"dhcp", "CLIENT ADDRESS FAILURE", "LAN client has no IPv4 lease.", "show ip dhcp pool", "config-dhcp", 6},
 	{"hacker", "UNAUTHORIZED ACCESS", "Management hijacked; coins stolen!", "show security; lockout", "lockout", 1},
 }
 
@@ -124,7 +128,7 @@ func (p *Pet) damageIncident(initial bool) string {
 		if i.Kind == "army" {
 			p.Mood = clamp(p.Mood - 8)
 		}
-	case "ping", "admin", "dns":
+	case "ping", "admin", "dns", "routewrong", "dhcp":
 		p.Hunger = clamp(p.Hunger - 15)
 		p.Mood = clamp(p.Mood - 8)
 	case "sfp":
@@ -207,7 +211,7 @@ func (p *Pet) resolveIncident() string {
 	switch i.Kind {
 	case "wifi", "army":
 		p.Mood = clamp(p.Mood + 30)
-	case "ping", "sfp", "admin", "dns":
+	case "ping", "sfp", "admin", "dns", "routewrong", "dhcp":
 		p.Hunger = clamp(p.Hunger + 25)
 	case "power":
 		p.Energy = clamp(p.Energy + 35)
@@ -229,18 +233,24 @@ func (p *Pet) resolveIncident() string {
 	return fmt.Sprintf("RESOLVED! +%d coins / +%d XP", coins, xp)
 }
 func (p *Pet) NetworkCommand(cmd string) []string {
+	cmd = canonicalLab(cmd)
 	i := p.Incident
 	kind := ""
 	if i != nil {
 		kind = i.Kind
 	}
 	result := func(s ...string) []string { return s }
+	if kind == "dhcp" {
+		if r, ok := p.DHCPCommand(cmd); ok {
+			return r
+		}
+	}
 	if isLabCommand(cmd) {
 		return p.LabCommand(cmd)
 	}
 	switch cmd {
 	case "renew wan":
-		if kind == "ping" {
+		if kind == "ping" || kind == "routewrong" {
 			return result("WAN link is up. Check show ip route.")
 		}
 		return result("No DHCP lease fault detected.")
@@ -249,31 +259,31 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 			return result("No active faults. All clear.")
 		}
 		d, _ := faultDef(kind)
-		return result(d.Name, d.Symptom, "Hint: type hint if stuck")
+		return result(d.Name, d.Symptom, p.IncidentStage(), "Type hint only if stuck.")
 	case "show wifi":
 		return result(fmt.Sprintf("2.4GHz | current CH %d", p.Channel), fmt.Sprintf("CH 1: %d%%  CH 6: %d%%  CH 11: %d%%", p.WiFiQuality(1), p.WiFiQuality(6), p.WiFiQuality(11)), "Switch: channel 1, 6 or 11")
 	case "ping 8.8.8.8":
 		if kind == "hacker" {
 			return result("Management hijacked. Run lockout.")
 		}
-		if (kind == "ping" || kind == "admin") && i.Step > 0 {
+		if (kind == "ping" || kind == "routewrong" || kind == "admin") && i.Step > 0 {
 			if i.Mode != "" {
 				return result("Return to EXEC mode: end")
 			}
 			return result("8.8.8.8: !!!!! | 0% loss", p.resolveIncident())
 		}
-		if p.Sleeping || kind == "ping" || kind == "admin" || kind == "sfp" || kind == "power" {
-			return result("8.8.8.8: request timed out.", "Check show ip route / interfaces.")
+		if p.Sleeping || kind == "ping" || kind == "routewrong" || kind == "admin" || kind == "sfp" || kind == "power" {
+			return result("8.8.8.8: request timed out.", "5 probes sent, 0 received.")
 		}
 		return result("8.8.8.8: reply (simulated) | 0% loss")
 	case "show interfaces":
 		if kind == "sfp" {
-			return result("SFP: DOWN | LOS detected", "Try: reseat sfp")
+			return result("SFP: DOWN | LOS detected", "RX optical signal: absent")
 		}
 		if kind == "admin" && i.Step == 0 {
 			return result("Gi0/0: administratively down", "Check show ip interface brief.")
 		}
-		if kind == "ping" {
+		if kind == "ping" || kind == "routewrong" {
 			return result("SFP: UP | WAN: UP", "Check IPv4 routing table.")
 		}
 		if kind == "power" || p.Sleeping {
@@ -282,15 +292,15 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		return result("SFP: UP | WAN: UP | LAN: UP")
 	case "show power":
 		if kind == "power" {
-			return result("AC: DOWN | backup power active", "Try: restore power")
+			return result("AC: DOWN | backup power active", "AC input: 0 V (simulated)")
 		}
 		return result("AC: OK | backup available")
 	case "scan", "show security":
 		if kind == "malware" {
-			return result("Malware detected in simulated cache.", "Try: quarantine")
+			return result("Malware detected in simulated cache.", "Threat state: active")
 		}
 		if kind == "hacker" {
-			return result(fmt.Sprintf("Unknown session | %d coins stolen", i.Stolen), "Try: lockout")
+			return result(fmt.Sprintf("Unknown session | %d coins stolen", i.Stolen), "Management session: unauthorized")
 		}
 		return result("Security scan: no threats detected.")
 	}
@@ -320,7 +330,7 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 	}
 	if i != nil {
 		d, _ := faultDef(kind)
-		if cmd == d.Fix && kind != "ping" && kind != "admin" && kind != "dns" {
+		if cmd == d.Fix && kind != "ping" && kind != "admin" && kind != "dns" && kind != "routewrong" && kind != "dhcp" {
 			return result(p.resolveIncident())
 		}
 	}

@@ -27,31 +27,33 @@ func (a *App) scene(dc uintptr) {
 	case "sunset":
 		wall, accent = 0x392b32, 0x69504c
 	}
-	fill(dc, 17, 53, 326, 225, wall)
-	for x := 18; x < 343; x += 16 {
-		fill(dc, x, 76, 1, 166, accent)
+	// Soft atmospheric wall, restrained accent marks instead of an overwhelming grid.
+	rounded(dc, 17, 53, 326, 225, 12, wall)
+	for j := 0; j < 11; j++ {
+		fill(dc, 22, 79+j*13, 316, 1, blend(wall, accent, 16))
 	}
-	for y := 76; y < 242; y += 16 {
-		fill(dc, 17, y, 326, 1, accent)
+	for j := 0; j < 5; j++ {
+		fill(dc, 78+j*53, 77, 1, 140, blend(wall, accent, 20))
 	}
-	fill(dc, 17, 53, 326, 22, 0x101a26)
-	label(dc, 23, 54, 240, 19, d.Name, "mono", purple, 0)
+	rounded(dc, 23, 58, 314, 21, 10, 0x101c29)
+	label(dc, 31, 58, 224, 21, d.Name, "bold", ink, 0)
 	lv := fmt.Sprintf("LV %02d", d.Level)
 	if d.Sub > 0 {
 		lv = fmt.Sprintf("LV 6.%d", d.Sub)
 	}
-	label(dc, 265, 54, 71, 19, lv, "mono", mint, 2)
+	rounded(dc, 266, 60, 65, 17, 8, 0x26463e)
+	label(dc, 266, 60, 65, 17, lv, "tiny", mint, 1)
 	fault := ""
 	if p.Incident != nil {
 		fault = p.Incident.Kind
 	}
 	on := !p.Sleeping && fault != "power"
 	// Back wall: a tall rack, patch panel, monitor and animated cooling unit.
-	fill(dc, 23, 88, 53, 139, 0x101923)
-	frame(dc, 23, 88, 53, 139, accent)
+	rounded(dc, 23, 88, 53, 139, 10, accent)
+	rounded(dc, 25, 90, 49, 135, 8, 0x101923)
 	for i := 0; i < 7; i++ {
 		y := 94 + i*18
-		fill(dc, 28, y, 43, 14, 0x36495a)
+		rounded(dc, 28, y, 43, 14, 5, 0x36495a)
 		fill(dc, 31, y+3, 19, 2, 0x65798b)
 		for j := 0; j < 3; j++ {
 			c := uint32(0x344657)
@@ -69,8 +71,8 @@ func (a *App) scene(dc uintptr) {
 			fill(dc, 90+i*8, 102, 4, 4, 0x101a26)
 		}
 	}
-	fill(dc, 265, 87, 71, 63, 0x0c1621)
-	frame(dc, 265, 87, 71, 63, accent)
+	rounded(dc, 265, 87, 71, 63, 10, accent)
+	rounded(dc, 267, 89, 67, 59, 8, 0x0c1621)
 	label(dc, 266, 89, 69, 14, "LIVE TRAFFIC", "tiny", muted, 1)
 	for i := 0; i < 8; i++ {
 		h := int(6 + 13*(1+math.Sin(float64(ms)/390+float64(i)*1.3)))
@@ -121,7 +123,7 @@ func (a *App) scene(dc uintptr) {
 	fill(dc, 250, 232, 5, 16, 0x405163)
 	fill(dc, 76, 215, 52, 3, 0x4d8da2)
 	fill(dc, 231, 215, 45, 3, 0x4d8da2)
-	if on && fault != "sfp" && fault != "ping" && fault != "admin" {
+	if on && fault != "sfp" && fault != "ping" && fault != "routewrong" && fault != "admin" {
 		for i := 0; i < 4; i++ {
 			fill(dc, 77+int((ms/29+int64(i*13))%48), 214, 4, 4, mint)
 			fill(dc, 233+int((ms/31+int64(i*11))%39), 214, 4, 4, gold)
@@ -135,8 +137,8 @@ func (a *App) scene(dc uintptr) {
 			fill(dc, 86+i*12, 240, 3, 3, 0x14212b)
 		}
 	}
-	fill(dc, 271, 177, 63, 51, 0x273949)
-	frame(dc, 271, 177, 63, 51, accent)
+	rounded(dc, 271, 177, 63, 51, 10, accent)
+	rounded(dc, 273, 179, 59, 47, 8, 0x273949)
 	label(dc, 272, 179, 61, 16, "UPS", "mono", muted, 1)
 	fill(dc, 278, 199, 48, 5, 0x14212b)
 	fill(dc, 278, 199, int(48*p.Energy/100), 5, gold)
@@ -156,18 +158,16 @@ func (a *App) scene(dc uintptr) {
 			icon = "signal"
 			c = gold
 		case "malware":
-			icon = "skull"
+			icon = "shield"
 		case "hacker":
 			icon = "shield"
 		case "sfp":
 			icon = "port"
-		case "ping", "admin", "dns":
+		case "ping", "routewrong", "admin", "dns", "dhcp":
 			icon = "packet"
 		}
 		pixelIcon(dc, icon, 243, 154+int(3*math.Sin(float64(ms)/200)), 2, c)
-		if ms/250%2 == 0 {
-			frame(dc, 18, 77, 324, 175, 0x895265)
-		}
+
 	} else if p.Sleeping {
 		label(dc, 222, 137, 36, 18, "Z z z", "mono", muted, 1)
 	}
@@ -225,10 +225,18 @@ func (a *App) scene(dc uintptr) {
 			status = []string{"Checking uplink...", "Scanning the network...", "All links stable."}[int(ms/18000)%3]
 		}
 	}
-	fill(dc, 18, 255, 324, 23, 0x101a26)
+	rounded(dc, 18, 255, 324, 23, 10, 0x101a26)
 	c := ink
 	if fault != "" {
-		c = pink
+		c = gold
+		a.hits = append(a.hits, hit{18, 255, 324, 23, func() {
+			a.setTab(0)
+			a.expanded = true
+			a.scroll = 0
+			for _, line := range a.pet.NetworkCommand("diagnose") {
+				a.addLine(line)
+			}
+		}})
 	}
 	label(dc, 22, 255, 316, 23, status, "small", c, 1)
 }
@@ -266,12 +274,12 @@ func (a *App) drawDevice(dc uintptr, x, y int, ms int64, full bool) {
 		w, h = 36, 21
 	} else {
 		w = max(86, min(174, w*13/10))
-		h = max(62, h+24)
+		h = max(68, h+26)
 	}
 	if full && !a.pet.Sleeping {
 		y -= int(2 + 2*math.Sin(float64(ms)/260))
 		if a.pet.Incident != nil {
-			x += int(2 * math.Sin(float64(ms)/49))
+			x += int(math.Sin(float64(ms) / 240))
 		}
 		if time.Now().Before(a.animUntil) && a.anim == "win" {
 			y -= int(5 + 5*math.Sin(float64(ms)/105))
@@ -287,9 +295,9 @@ func (a *App) drawDevice(dc uintptr, x, y int, ms int64, full bool) {
 			fill(dc, xx+wiggle-1, top-24, 5, 3, d.Color)
 		}
 	}
-	fill(dc, left, top, w, h, 0x18222d)
-	fill(dc, left+2, top+2, w-4, h-4, d.Color)
-	fill(dc, left+4, top+3, w-8, 3, 0xe1e5ed)
+	rounded(dc, left, top, w, h, 12, 0x18222d)
+	rounded(dc, left+2, top+2, w-4, h-4, 10, d.Color)
+	rounded(dc, left+7, top+4, w-14, 3, 3, 0xe1e5ed)
 	fill(dc, left+2, top+h-5, w-4, 3, 0x546475)
 	if full && (d.Shape == "chassis" || d.Shape == "core") {
 		for j := 0; j < 3; j++ {
@@ -340,7 +348,7 @@ func (a *App) drawDevice(dc uintptr, x, y int, ms int64, full bool) {
 		fill(dc, left+w-9, top+7, 4, 3, c)
 	}
 	if full {
-		a.routerFace(dc, x, top+26, ms, true)
+		a.routerFace(dc, x, top+30, ms, true)
 		if !a.pet.Sleeping {
 			for i := 0; i < 3; i++ {
 				yy := top - 8 - i*4
@@ -356,104 +364,73 @@ func (a *App) drawCat(dc uintptr, x, y int, pose string, face int, ms int64, eff
 	a.drawDevice(dc, x, y, ms, false)
 }
 
-// Pixel-art eyes and mouth only; facial animation depends on actual state.
+// Face is a gentle expressive display; never use horror or glitch shapes.
+func blend(a, b uint32, t int) uint32 {
+	var c uint32
+	for _, shift := range []uint{0, 8, 16} {
+		v := (int((a>>shift)&255)*(100-t) + int((b>>shift)&255)*t) / 100
+		c |= uint32(v) << shift
+	}
+	return c
+}
 func (a *App) routerFace(dc uintptr, x, y int, ms int64, full bool) {
 	if !full {
-		fill(dc, x-9, y-4, 18, 10, 0x14212d)
-		fill(dc, x-6, y-2, 3, 3, mint)
-		fill(dc, x+3, y-2, 3, 3, mint)
-		fill(dc, x-2, y+3, 5, 1, mint)
+		rounded(dc, x-10, y-5, 20, 12, 5, 0x14212d)
+		oval(dc, x-7, y-3, 4, 5, mint)
+		oval(dc, x+3, y-3, 4, 5, mint)
+		rounded(dc, x-2, y+4, 5, 2, 2, mint)
 		return
 	}
 	anim := ""
 	if time.Now().Before(a.animUntil) {
 		anim = a.anim
 	}
-	face := a.pet.Face(anim, ms)
+	f := a.pet.Face(anim, ms)
+	pose := facePose(f, ms)
 	c := uint32(0xb2ffdc)
 	if a.pet.Expression == "neonface" {
-		c = purple
+		c = 0xc5b9ff
 	}
-	switch face {
-	case "sick", "scared", "worried", "sad", "annoyed", "disappointed":
-		c = pink
-	case "sleep", "tired", "dizzy":
-		c = muted
-	case "excited", "hungry", "boot":
-		c = gold
+	if pose.Sleepy {
+		c = 0x9bb7d2
 	}
-	fill(dc, x-33, y-18, 66, 43, 0x506272)
-	fill(dc, x-31, y-16, 62, 39, 0x101c28)
-	fill(dc, x-29, y-14, 58, 35, 0x182836)
-	eyes, mouth := []string{"01110", "11111", "11011", "11111", "01110"}, []string{"10001", "10001", "01110"}
-	switch face {
-	case "sleep", "blink":
-		eyes = []string{"00000", "00000", "00000", "11111", "00000"}
-		mouth = []string{"00000", "00100", "00000"}
-	case "tired":
-		eyes = []string{"00000", "11111", "11111", "01110", "00000"}
-		mouth = []string{"00000", "01110", "00000"}
-	case "scared", "curious", "boot":
-		eyes = []string{"01110", "10001", "10101", "10001", "01110"}
-		mouth = []string{"01110", "01010", "01110"}
-	case "sick", "dizzy":
-		eyes = []string{"10001", "01010", "00100", "01010", "10001"}
-		mouth = []string{"01010", "10101", "00000"}
-	case "annoyed":
-		eyes = []string{"10000", "11000", "01111", "01110", "00100"}
-		mouth = []string{"00000", "11111", "00000"}
-	case "worried", "sad", "disappointed":
-		eyes = []string{"00110", "01111", "01111", "01110", "00100"}
-		mouth = []string{"01110", "10001", "10001"}
-	case "hungry", "eating":
-		mouth = []string{"01110", "11111", "01110"}
-		if ms/180%2 == 0 {
-			mouth = []string{"00000", "01110", "00000"}
-		}
-	case "excited", "relieved":
-		eyes = []string{"00100", "01110", "11011", "10001", "00000"}
-		mouth = []string{"11111", "11111", "01110"}
-	case "love":
-		eyes = []string{"01010", "11111", "11111", "01110", "00100"}
-		mouth = []string{"10001", "01110", "00000"}
-	case "smug":
-		eyes = []string{"00000", "01110", "11111", "01110", "00000"}
-		mouth = []string{"00001", "00010", "11100"}
-	case "thinking":
-		eyes = []string{"01110", "11111", "10111", "11111", "01110"}
-		mouth = []string{"00000", "00110", "00000"}
+	if pose.Worried {
+		c = 0x9cddfa
 	}
-	k := 3
-	for j, xx := range []int{x - 23, x + 8} {
-		e := eyes
-		if face == "wink" && j == 0 {
-			e = []string{"00000", "00000", "00000", "11111", "00000"}
+	rounded(dc, x-36, y-22, 72, 47, 13, 0x526575)
+	rounded(dc, x-34, y-20, 68, 43, 11, 0x0d1a29)
+	rounded(dc, x-31, y-17, 62, 36, 9, 0x14263a)
+	for j, xx := range []int{x - 24, x + 9} {
+		eh := pose.Height
+		if pose.Wink && j == 0 {
+			eh = 3
 		}
-		for yy, row := range e {
-			for dx, v := range row {
-				if v == '1' {
-					px := dx
-					if j == 1 && face == "annoyed" {
-						px = 4 - dx
-					}
-					fill(dc, xx+px*k, y-10+yy*k, k, k, c)
-				}
-			}
-		}
-		if face == "happy" || face == "curious" || face == "thinking" {
-			offset := int(2 * math.Sin(float64(ms)/900))
-			fill(dc, xx+5+offset, y-8, 3, 3, 0xffffff)
-		}
-	}
-	for yy, row := range mouth {
-		for dx, v := range row {
-			if v == '1' {
-				fill(dc, x-7+dx*3, y+9+yy*3, 3, 3, c)
+		ey := y - 4 - eh/2
+		ex := xx + pose.Gaze
+		if pose.Crescent && eh > 5 {
+			oval(dc, ex, ey, 15, 12, c)
+			oval(dc, ex+2, ey+5, 11, 9, 0x14263a)
+		} else {
+			rounded(dc, ex, ey, 15, eh, min(12, eh), c)
+			if eh >= 10 {
+				oval(dc, ex+3+pose.Highlight, ey+2, 5, 5, 0xf5fffc)
+				oval(dc, ex+10, ey+eh-5, 3, 3, blend(c, 0x14263a, 28))
 			}
 		}
 	}
-	if a.pet.Incident != nil && a.pet.Incident.Kind == "hacker" && ms%480 < 110 {
-		fill(dc, x-28, y-4, 56, 2, pink)
-		fill(dc, x-24, y+7, 48, 1, purple)
+	switch pose.Mouth {
+	case "smile":
+		oval(dc, x-7, y+7, 14, 10, c)
+		oval(dc, x-8, y+3, 16, 10, 0x14263a)
+	case "open":
+		oval(dc, x-6, y+7, 12, 9, c)
+		oval(dc, x-3, y+9, 6, 4, 0x14263a)
+	case "tiny":
+		rounded(dc, x-3, y+11, 6, 3, 3, c)
+	case "soft":
+		oval(dc, x-5, y+9, 10, 6, c)
+		oval(dc, x-3, y+11, 6, 4, 0x14263a)
+	default:
+		rounded(dc, x-5, y+10, 10, 3, 3, c)
 	}
 }

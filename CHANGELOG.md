@@ -1,3 +1,10 @@
+# Wime v0.3 — Friendly Network Lab
+
+- Rounded game interface, gentler animated eyes and mouths, calmer lab, larger arcade tiles and refreshed shop.
+- Expandable incident console, clickable incident status, scrollable and wrapped terminal output, live mode prompt and CLI aliases.
+- Two new configuration faults: incorrect default next hop and incomplete DHCP pool (11 total incidents).
+- Existing evolution, saved progress, market and six arcade games retained. No real networking actions.
+
 # Wime v0.2 — Living Lab
 
 - Larger animated network lab and device, 48% shorter status HUD.

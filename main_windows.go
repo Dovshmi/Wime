@@ -98,9 +98,9 @@ func initFonts() {
 	}
 }
 
-const bg uint32 = 0x10121d
-const panel uint32 = 0x191d2b
-const edge uint32 = 0x30364b
+const bg uint32 = 0x0d1420
+const panel uint32 = 0x182333
+const edge uint32 = 0x2a3b50
 const ink uint32 = 0xece8f9
 const muted uint32 = 0x9ba2bb
 const mint uint32 = 0x83f1c8
@@ -132,7 +132,41 @@ func label(dc uintptr, x, y, w, h int, s, f string, c uint32, align int) {
 	drawtext.Call(dc, uintptr(unsafe.Pointer(p)), ^uintptr(0), uintptr(unsafe.Pointer(&r)), uintptr(0x20|4|0x800|0x8000|align))
 	selectobj.Call(dc, old)
 }
-func card(dc uintptr, x, y, w, h int) { fill(dc, x, y, w, h, panel); frame(dc, x, y, w, h, edge) }
+
+// Rounded native GDI surfaces; stock objects are restored after each call.
+var roundRect = g("RoundRect")
+var ellipseProc = g("Ellipse")
+
+func rounded(dc uintptr, x, y, w, h, r int, c uint32) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+	b, _, _ := stock.Call(18)
+	pen, _, _ := stock.Call(8)
+	oldB, _, _ := selectobj.Call(dc, b)
+	oldP, _, _ := selectobj.Call(dc, pen)
+	brushcolor.Call(dc, rgb(c))
+	roundRect.Call(dc, uintptr(x), uintptr(y), uintptr(x+w), uintptr(y+h), uintptr(r), uintptr(r))
+	selectobj.Call(dc, oldP)
+	selectobj.Call(dc, oldB)
+}
+func oval(dc uintptr, x, y, w, h int, c uint32) {
+	if w <= 0 || h <= 0 {
+		return
+	}
+	b, _, _ := stock.Call(18)
+	pen, _, _ := stock.Call(8)
+	oldB, _, _ := selectobj.Call(dc, b)
+	oldP, _, _ := selectobj.Call(dc, pen)
+	brushcolor.Call(dc, rgb(c))
+	ellipseProc.Call(dc, uintptr(x), uintptr(y), uintptr(x+w), uintptr(y+h))
+	selectobj.Call(dc, oldP)
+	selectobj.Call(dc, oldB)
+}
+func card(dc uintptr, x, y, w, h int) {
+	rounded(dc, x, y, w, h, 12, edge)
+	rounded(dc, x+1, y+1, w-2, h-2, 11, panel)
+}
 
 type hit struct {
 	x, y, w, h int
@@ -162,6 +196,8 @@ type App struct {
 	histIndex     int
 	lines         []string
 	help          bool
+	expanded      bool
+	scroll        int
 }
 
 var a App
@@ -217,8 +253,8 @@ func (a *App) button(dc uintptr, x, y, w, h int, s, sub string, accent uint32, e
 	if enabled {
 		c = accent
 	}
-	fill(dc, x, y, w, h, 0x202537)
-	frame(dc, x, y, w, h, c)
+	rounded(dc, x, y, w, h, 10, c)
+	rounded(dc, x+1, y+1, w-2, h-2, 9, 0x202e40)
 	if sub == "" {
 		label(dc, x+4, y, w-8, h, s, "bold", c, 1)
 	} else {
@@ -231,9 +267,13 @@ func (a *App) button(dc uintptr, x, y, w, h int, s, sub string, accent uint32, e
 }
 func (a *App) draw(dc uintptr) {
 	a.hits = nil
-	fill(dc, 0, 0, W, H, 0x10121a)
-	label(dc, 16, 3, 190, 24, "B A G I R", "head", ink, 0)
-	label(dc, 17, 26, 200, 14, "NETWORK LAB  /  v0.2", "mono", mint, 0)
+	fill(dc, 0, 0, W, H, bg)
+	rounded(dc, 12, 7, 32, 32, 10, 0x284b4b)
+	oval(dc, 18, 16, 5, 8, mint)
+	oval(dc, 30, 16, 5, 8, mint)
+	rounded(dc, 24, 26, 5, 3, 3, mint)
+	label(dc, 52, 3, 186, 24, "Bagir", "head", ink, 0)
+	label(dc, 53, 26, 188, 14, "WIME  /  v0.3", "tiny", muted, 0)
 
 	card(dc, 250, 6, 98, 34)
 	pixelIcon(dc, "coin", 259, 15, 2, gold)
@@ -242,6 +282,10 @@ func (a *App) draw(dc uintptr) {
 		a.evolutionScene(dc)
 	} else if a.tab == 2 {
 		a.shopScene(dc)
+	} else if a.tab == 1 && a.game == nil {
+		a.arcadeHub(dc)
+	} else if a.tab == 0 && a.expanded {
+		a.expandedConsole(dc)
 	} else {
 		if a.game != nil && a.tab == 1 {
 			a.gameScene(dc)
@@ -251,7 +295,7 @@ func (a *App) draw(dc uintptr) {
 		}
 		a.stats(dc)
 	}
-	tabs := []struct{ name, icon string }{{"SHELL", "terminal"}, {"ARCADE", "game"}, {"SHOP", "bag"}, {"LEVELS", "book"}}
+	tabs := []struct{ name, icon string }{{"Home", "house"}, {"Arcade", "game"}, {"Shop", "bag"}, {"Levels", "book"}}
 	for i, t := range tabs {
 		x := 12 + i*85
 		ii := i
@@ -261,12 +305,17 @@ func (a *App) draw(dc uintptr) {
 		c := muted
 		if a.tab == i || (a.tab == 4 && i == 3) {
 			c = mint
-			fill(dc, x, 348, 80, 25, 0x243733)
-			fill(dc, x, 371, 80, 2, mint)
+			rounded(dc, x, 348, 80, 25, 10, 0x25453f)
 		}
 		pixelIcon(dc, t.icon, x+7, 356, 1, c)
-		label(dc, x+21, 348, 57, 25, t.name, "mono", c, 0)
-		a.hits = append(a.hits, hit{x, 348, 80, 25, func() { a.setTab(ii) }})
+		label(dc, x+21, 348, 57, 25, t.name, "small", c, 0)
+		a.hits = append(a.hits, hit{x, 348, 80, 25, func() {
+			a.setTab(ii)
+			if ii == 0 {
+				a.expanded = false
+				a.scroll = 0
+			}
+		}})
 	}
 	switch a.tab {
 	case 0:
@@ -412,6 +461,16 @@ func wndProc(hwnd uintptr, m uint32, wp, lp uintptr) uintptr {
 		return 0
 	case 0x0014:
 		return 1
+	case 0x020A:
+		if a.tab == 0 {
+			if int16(wp>>16) > 0 {
+				a.scroll = min(75, a.scroll+3)
+			} else {
+				a.scroll = max(0, a.scroll-3)
+			}
+			redraw(hwnd)
+		}
+		return 0
 	case 0x0201:
 		var r rect
 		client.Call(hwnd, uintptr(unsafe.Pointer(&r)))
@@ -551,7 +610,7 @@ func main() {
 	style := uintptr(0x00CA0000)
 	r := rect{0, 0, W, H}
 	adjust.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0)
-	title := wide("Wime | Bagir Network Lab v0.2")
+	title := wide("Wime | Bagir Network Lab v0.3")
 	hw, _, _ := create.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), style, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), 0, 0, inst, 0)
 	if hw == 0 {
 		return

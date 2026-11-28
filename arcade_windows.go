@@ -10,24 +10,35 @@ import (
 var gameIcons = []string{"packet", "port", "signal", "star", "bolt", "shield"}
 var gameColors = []uint32{pink, purple, mint, gold, 0x80c9f4, 0xf39c80}
 
+func (a *App) arcadeHub(dc uintptr) {
+	card(dc, 12, 48, 336, 294)
+	label(dc, 22, 53, 315, 27, "Arcade", "head", ink, 0)
+	label(dc, 22, 80, 315, 17, "Earn coins and XP. Beat your best scores.", "small", muted, 0)
+	for i, it := range []struct {
+		kind, name, icon string
+		best             int
+		c                uint32
+	}{{"catch", "Packet Rush", "packet", a.pet.Best, gold}, {"memory", "Boot Sequence", "port", a.pet.MemoryBest, purple}, {"hunt", "Route Match", "signal", a.pet.HuntBest, mint}, {"dodge", "Firewall Dash", "shield", a.pet.DodgeBest, pink}, {"subnet", "Subnet Lab", "signal", a.pet.SubnetBest, 0x80c9f4}, {"typing", "CLI Sprint", "terminal", a.pet.TypingBest, mint}} {
+		x, y := 20+i%2*164, 103+i/2*77
+		item := it
+		rounded(dc, x, y, 156, 70, 12, 0x243548)
+		rounded(dc, x+8, y+8, 32, 32, 10, 0x142433)
+		pixelIcon(dc, item.icon, x+14, y+14, 3, item.c)
+		label(dc, x+47, y+8, 103, 25, item.name, "small", ink, 0)
+		label(dc, x+9, y+44, 137, 19, fmt.Sprintf("Best %d    Play >", item.best), "tiny", item.c, 0)
+		a.hits = append(a.hits, hit{x, y, 156, 70, func() { a.startGame(item.kind) }})
+	}
+}
 func (a *App) arcade(dc uintptr) {
 	q := a.game
 	if q == nil {
-		for i, it := range []struct {
-			kind, name, icon, sub string
-			c                     uint32
-		}{{"catch", "PACKET RUSH", "packet", fmt.Sprintf("Best %d", a.pet.Best), gold}, {"memory", "BOOT SEQUENCE", "port", fmt.Sprintf("Best %d", a.pet.MemoryBest), purple}, {"hunt", "ROUTE MATCH", "signal", fmt.Sprintf("Best %d", a.pet.HuntBest), mint}, {"dodge", "FIREWALL DASH", "bolt", fmt.Sprintf("Best %d", a.pet.DodgeBest), pink}, {"subnet", "SUBNET LAB", "signal", fmt.Sprintf("Best %d", a.pet.SubnetBest), mint}, {"typing", "CLI SPRINT", "terminal", fmt.Sprintf("Best %d", a.pet.TypingBest), gold}} {
-			x := 12 + i%2*170
-			y := 378 + i/2*32
-			item := it
-			card(dc, x, y, 166, 30)
-			pixelIcon(dc, it.icon, x+9, y+8, 2, it.c)
-			label(dc, x+32, y+1, 130, 15, it.name, "mono", it.c, 0)
-			label(dc, x+32, y+15, 130, 14, it.sub, "tiny", muted, 0)
-			a.hits = append(a.hits, hit{x, y, 166, 30, func() { a.startGame(item.kind) }})
-		}
+		card(dc, 12, 380, 336, 94)
+		label(dc, 22, 388, 312, 23, "Choose your challenge", "bold", ink, 0)
+		label(dc, 22, 415, 312, 18, "Six games • Personal bests • Rewards", "small", muted, 0)
+		label(dc, 22, 439, 312, 19, "Use the tiles above or type play subnet", "tiny", mint, 0)
 		return
 	}
+
 	card(dc, 12, 378, 336, 96)
 	if q.kind == "subnet" || q.kind == "typing" {
 		name, desc := "SUBNET LAB", "Choose 1-4 or click an answer."

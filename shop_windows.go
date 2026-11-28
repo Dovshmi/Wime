@@ -28,7 +28,7 @@ func (a *App) missionStrip(dc uintptr, y int) {
 }
 func (a *App) shopScene(dc uintptr) {
 	card(dc, 12, 48, 336, 294)
-	label(dc, 20, 53, 318, 19, "LAB MARKET / PERMANENT UPGRADES", "mono", mint, 0)
+	label(dc, 20, 51, 318, 25, "Lab market", "head", ink, 0)
 	for i, cat := range shopCategories {
 		x := 18 + i*82
 		idx := i

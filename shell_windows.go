@@ -48,6 +48,7 @@ func pixelIcon(dc uintptr, name string, x, y, k int, c uint32) {
 	}
 }
 func (a *App) addLine(s string) {
+	a.scroll = 0
 	a.lines = append(a.lines, s)
 	if len(a.lines) > 80 {
 		a.lines = a.lines[len(a.lines)-80:]
@@ -61,6 +62,9 @@ func (a *App) setTab(t int) {
 	}
 	a.tab = t
 	a.help = false
+	if t != 0 {
+		a.expanded = false
+	}
 }
 func (a *App) historyMove(d int) {
 	a.histIndex += d
@@ -135,13 +139,16 @@ func (a *App) submit() {
 		a.history = a.history[1:]
 	}
 	a.histIndex = len(a.history)
-	a.addLine("> " + raw)
+	a.addLine(a.pet.Prompt() + " " + raw)
 	a.anim = "thinking"
 	a.animUntil = time.Now().Add(500 * time.Millisecond)
 	c := parseCommand(raw)
 	switch c.Kind {
 	case "network":
 		a.setTab(0)
+		if c.Arg == "diagnose" || c.Arg == "show faults" || c.Arg == "show running-config" {
+			a.expanded = true
+		}
 		before := a.pet.DeviceIndex()
 		resolved := a.pet.Resolved
 		for _, line := range a.pet.NetworkCommand(c.Arg) {
@@ -170,6 +177,7 @@ func (a *App) submit() {
 		a.help = true
 	case "home":
 		a.setTab(0)
+		a.expanded = false
 	case "status":
 		a.setTab(0)
 		a.addLine(fmt.Sprintf("LV %d | %s", a.pet.Level(), a.pet.Stage()))
@@ -235,6 +243,7 @@ func (a *App) submit() {
 		a.setTab(3)
 	case "clear":
 		a.lines = nil
+		a.scroll = 0
 		a.setTab(0)
 	case "stop":
 		if a.game != nil {
@@ -248,6 +257,37 @@ func (a *App) submit() {
 		a.addLine("Unknown command. Type help.")
 	}
 }
+func (a *App) consoleRows(dc uintptr, x, y, w, count int) {
+	rows := []string{}
+	for _, s := range a.lines {
+		rows = append(rows, wrapConsole(s, 44)...)
+	}
+	a.scroll = min(a.scroll, max(0, len(rows)-count))
+	end := max(0, len(rows)-a.scroll)
+	start := max(0, end-count)
+	for i, s := range rows[start:end] {
+		c := ink
+		if strings.HasPrefix(s, "Bagir#") || strings.HasPrefix(s, "B(") || strings.HasPrefix(s, "> ") {
+			c = mint
+		}
+		if strings.HasPrefix(s, "%") || strings.Contains(s, "timed out") {
+			c = gold
+		}
+		if strings.HasPrefix(s, "RESOLVED") {
+			c = mint
+		}
+		label(dc, x, y+i*15, w, 15, s, "mono", c, 0)
+	}
+}
+func (a *App) expandedConsole(dc uintptr) {
+	card(dc, 12, 48, 336, 294)
+	label(dc, 22, 52, 220, 22, "Incident console", "bold", ink, 0)
+	a.button(dc, 260, 53, 77, 22, "Lab view", "", mint, true, func() { a.expanded = false; a.scroll = 0 })
+	label(dc, 22, 76, 316, 17, a.pet.IncidentName(), "mono", gold, 0)
+	label(dc, 22, 94, 316, 16, a.pet.IncidentStage(), "small", muted, 0)
+	rounded(dc, 18, 113, 324, 220, 9, 0x0d1724)
+	a.consoleRows(dc, 24, 116, 312, 14)
+}
 func (a *App) shell(dc uintptr) {
 	card(dc, 12, 380, 336, 94)
 	if a.help {
@@ -257,42 +297,51 @@ func (a *App) shell(dc uintptr) {
 		}
 		return
 	}
-	if len(a.lines) == 0 {
-		label(dc, 20, 388, 320, 18, "Type help to view commands.", "mono", muted, 0)
+	if a.expanded {
+		label(dc, 21, 384, 318, 16, "NETWORK WORKSPACE", "tiny", muted, 0)
+		a.button(dc, 20, 405, 101, 28, "Diagnose", "", mint, true, func() {
+			for _, s := range a.pet.NetworkCommand("diagnose") {
+				a.addLine(s)
+			}
+		})
+		a.button(dc, 129, 405, 101, 28, "Hint", "", purple, true, func() {
+			for _, s := range a.pet.NetworkCommand("hint") {
+				a.addLine(s)
+			}
+		})
+		a.button(dc, 238, 405, 101, 28, "Lab view", "", mint, true, func() { a.expanded = false; a.scroll = 0 })
+		label(dc, 21, 438, 318, 28, "Scroll console for history · type commands below", "tiny", muted, 0)
 		return
 	}
-	start := len(a.lines) - 5
-	if start < 0 {
-		start = 0
-	}
-	for i, s := range a.lines[start:] {
-		c := ink
-		if strings.HasPrefix(s, "> ") {
-			c = mint
-		}
-		label(dc, 20, 384+i*17, 320, 17, s, "mono", c, 0)
-	}
+	label(dc, 21, 382, 240, 16, "Console", "tiny", muted, 0)
+	a.button(dc, 264, 382, 75, 18, "Expand", "", mint, true, func() { a.expanded = true; a.scroll = 0 })
+	a.consoleRows(dc, 20, 402, 320, 4)
 }
 func (a *App) prompt(dc uintptr) {
-	fill(dc, 12, 482, 336, 31, 0x171f29)
-	frame(dc, 12, 482, 336, 31, 0x518b79)
-	label(dc, 20, 482, 24, 31, ">_", "bold", mint, 0)
+	rounded(dc, 12, 482, 336, 31, 10, 0x518b79)
+	rounded(dc, 13, 483, 334, 29, 9, 0x111d2a)
+	prompt := a.pet.Prompt()
+	if a.game != nil && a.game.kind == "typing" {
+		prompt = ">"
+	}
+	pw := min(112, len(prompt)*7+10)
+	label(dc, 20, 482, pw, 31, prompt, "mono", mint, 0)
 	visible := a.input
-	if len(visible) > 39 {
-		visible = visible[len(visible)-39:]
+	capacity := (318 - pw) / 7
+	if len(visible) > capacity {
+		visible = visible[len(visible)-capacity:]
 	}
 	if time.Now().UnixMilli()%1000 < 550 {
 		visible += "_"
 	}
-	label(dc, 44, 482, 298, 31, visible, "mono", ink, 0)
+	label(dc, 20+pw, 482, 320-pw, 31, visible, "mono", ink, 0)
 	s := "TAB complete  |  UP/DOWN history  |  ENTER run"
 	if a.game != nil && a.game.kind == "typing" {
 		s = "CLI SPRINT | ENTER submit | ESC cancel"
 	} else if c := completion(a.input); c != "" {
 		s = "TAB  >  " + c
-	}
-	if a.game == nil && a.pet.Incident != nil && a.pet.Incident.Mode != "" {
-		s = "Bagir(" + a.pet.Incident.Mode + ")# | end = EXEC"
+	} else if a.pet.Incident != nil {
+		s = "Type diagnose for details | hint for help"
 	}
 	label(dc, 13, 515, 334, 18, s, "tiny", muted, 0)
 }
