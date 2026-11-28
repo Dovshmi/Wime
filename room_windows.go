@@ -154,7 +154,7 @@ func (a *App) scene(dc uintptr) {
 		c := pink
 		icon := "bolt"
 		switch fault {
-		case "wifi", "army":
+		case "wifi", "army", "appliance", "congestion", "antenna":
 			icon = "signal"
 			c = gold
 		case "malware":
@@ -231,6 +231,7 @@ func (a *App) scene(dc uintptr) {
 		c = gold
 		a.hits = append(a.hits, hit{18, 255, 324, 23, func() {
 			a.setTab(0)
+			a.wifiView = false
 			a.expanded = true
 			a.scroll = 0
 			for _, line := range a.pet.NetworkCommand("diagnose") {
@@ -279,7 +280,7 @@ func (a *App) drawDevice(dc uintptr, x, y int, ms int64, full bool) {
 	if full && !a.pet.Sleeping {
 		y -= int(2 + 2*math.Sin(float64(ms)/260))
 		if a.pet.Incident != nil {
-			x += int(math.Sin(float64(ms) / 240))
+			x += int(2 * math.Sin(float64(ms)/120))
 		}
 		if time.Now().Before(a.animUntil) && a.anim == "win" {
 			y -= int(5 + 5*math.Sin(float64(ms)/105))
@@ -397,6 +398,12 @@ func (a *App) routerFace(dc uintptr, x, y int, ms int64, full bool) {
 	if pose.Worried {
 		c = 0x9cddfa
 	}
+	if pose.Warning {
+		c = 0xff8e9e
+		if f == "critical" {
+			c = 0xc67c90
+		}
+	}
 	rounded(dc, x-36, y-22, 72, 47, 13, 0x526575)
 	rounded(dc, x-34, y-20, 68, 43, 11, 0x0d1a29)
 	rounded(dc, x-31, y-17, 62, 36, 9, 0x14263a)
@@ -406,12 +413,24 @@ func (a *App) routerFace(dc uintptr, x, y int, ms int64, full bool) {
 			eh = 3
 		}
 		ey := y - 4 - eh/2
+		if pose.Angry && eh > 5 {
+			ey += pose.Tilt
+		}
 		ex := xx + pose.Gaze
 		if pose.Crescent && eh > 5 {
 			oval(dc, ex, ey, 15, 12, c)
 			oval(dc, ex+2, ey+5, 11, 9, 0x14263a)
 		} else {
 			rounded(dc, ex, ey, 15, eh, min(12, eh), c)
+			if pose.Angry && eh > 5 {
+				for k := 0; k < 12; k++ {
+					off := k / 4
+					if j == 1 {
+						off = (11 - k) / 4
+					}
+					rounded(dc, ex+k, ey-2, 2, 3+off, 2, 0x14263a)
+				}
+			}
 			if eh >= 10 {
 				oval(dc, ex+3+pose.Highlight, ey+2, 5, 5, 0xf5fffc)
 				oval(dc, ex+10, ey+eh-5, 3, 3, blend(c, 0x14263a, 28))
@@ -422,9 +441,14 @@ func (a *App) routerFace(dc uintptr, x, y int, ms int64, full bool) {
 	case "smile":
 		oval(dc, x-7, y+7, 14, 10, c)
 		oval(dc, x-8, y+3, 16, 10, 0x14263a)
-	case "open":
-		oval(dc, x-6, y+7, 12, 9, c)
-		oval(dc, x-3, y+9, 6, 4, 0x14263a)
+	case "open", "surprise":
+		mh := max(5, pose.MouthHeight)
+		oval(dc, x-6, y+7, 12, mh, c)
+		oval(dc, x-3, y+9, 6, max(2, mh-4), 0x14263a)
+	case "pout":
+		rounded(dc, x-6, y+10, 12, 3, 3, c)
+		oval(dc, x-6, y+9, 4, 4, c)
+		oval(dc, x+2, y+9, 4, 4, c)
 	case "tiny":
 		rounded(dc, x-3, y+11, 6, 3, 3, c)
 	case "soft":

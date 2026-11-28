@@ -8,14 +8,19 @@ func (p *Pet) Face(anim string, ms int64) string {
 	if p.Incident != nil {
 		switch p.Incident.Kind {
 		case "power":
-			return "dizzy"
+			return "panicked"
 		case "hacker":
 			return "scared"
 		case "malware":
-			return "sick"
-		case "wifi", "army":
-			return "annoyed"
+			return "hurt"
+		case "wifi", "army", "appliance", "congestion":
+			return "angry"
+		case "antenna":
+			return "frustrated"
 		default:
+			if p.Health < 25 {
+				return "critical"
+			}
 			return "worried"
 		}
 	}
@@ -37,8 +42,11 @@ func (p *Pet) Face(anim string, ms int64) string {
 	case "lose":
 		return "disappointed"
 	}
+	if p.Health < 25 {
+		return "critical"
+	}
 	if p.Health < 40 {
-		return "sick"
+		return "hurt"
 	}
 	if p.Energy < 30 {
 		return "tired"

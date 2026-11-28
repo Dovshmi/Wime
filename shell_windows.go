@@ -64,6 +64,7 @@ func (a *App) setTab(t int) {
 	a.help = false
 	if t != 0 {
 		a.expanded = false
+		a.wifiView = false
 	}
 }
 func (a *App) historyMove(d int) {
@@ -146,8 +147,13 @@ func (a *App) submit() {
 	switch c.Kind {
 	case "network":
 		a.setTab(0)
+		if c.Arg == "show wifi" || c.Arg == "wifi scan" || c.Arg == "wifi inspect" || c.Arg == "wifi status" {
+			a.wifiView = true
+			a.expanded = false
+		}
 		if c.Arg == "diagnose" || c.Arg == "show faults" || c.Arg == "show running-config" {
 			a.expanded = true
+			a.wifiView = false
 		}
 		before := a.pet.DeviceIndex()
 		resolved := a.pet.Resolved
@@ -178,10 +184,11 @@ func (a *App) submit() {
 	case "home":
 		a.setTab(0)
 		a.expanded = false
+		a.wifiView = false
 	case "status":
 		a.setTab(0)
 		a.addLine(fmt.Sprintf("LV %d | %s", a.pet.Level(), a.pet.Stage()))
-		a.addLine(fmt.Sprintf("Traffic %d | Signal %d | FW %d", int(a.pet.Hunger), int(a.pet.Mood), int(a.pet.Health)))
+		a.addLine(fmt.Sprintf("Traffic %d | Signal %d | FW %d", int(a.pet.Hunger), a.pet.WiFiQuality(a.pet.Channel), int(a.pet.Health)))
 		if d, ok := a.pet.NextDevice(); ok {
 			a.addLine(fmt.Sprintf("Next: %s (%d XP left)", d.Name, d.XP-a.pet.XP))
 		} else {
@@ -291,10 +298,15 @@ func (a *App) expandedConsole(dc uintptr) {
 func (a *App) shell(dc uintptr) {
 	card(dc, 12, 380, 336, 94)
 	if a.help {
-		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / repair / standby / boot", "play subnet / play typing / shop / mission", "show wifi / channel 1|6|11 / scan"}
+		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / repair / standby / boot", "play subnet / play typing / shop / mission", "wifi scan / wifi set 1|6|11 / wifi auto"}
 		for i, s := range rows {
 			label(dc, 20, 384+i*17, 320, 17, s, "mono", ink, 0)
 		}
+		return
+	}
+	if a.wifiView {
+		label(dc, 21, 384, 318, 16, "RF WORKSPACE / use CLI to switch", "tiny", muted, 0)
+		a.consoleRows(dc, 20, 402, 320, 4)
 		return
 	}
 	if a.expanded {
@@ -314,7 +326,7 @@ func (a *App) shell(dc uintptr) {
 		return
 	}
 	label(dc, 21, 382, 240, 16, "Console", "tiny", muted, 0)
-	a.button(dc, 264, 382, 75, 18, "Expand", "", mint, true, func() { a.expanded = true; a.scroll = 0 })
+	a.button(dc, 264, 382, 75, 18, "Expand", "", mint, true, func() { a.expanded = true; a.wifiView = false; a.scroll = 0 })
 	a.consoleRows(dc, 20, 402, 320, 4)
 }
 func (a *App) prompt(dc uintptr) {

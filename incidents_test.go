@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -28,10 +29,12 @@ func TestAllIncidents(t *testing.T) {
 			fix := d.Fix
 			if fix == "channel" {
 				p.NetworkCommand("channel 6")
-				if p.Incident == nil || p.WiFiQuality(6) != 15 {
+				if d.Kind == "antenna" {
+					p.NetworkCommand("reseat antenna")
+				} else if p.Incident == nil || p.WiFiQuality(6) >= minWiFiQuality {
 					t.Fatal("same channel fixed")
 				}
-				fix = "channel 11"
+				fix = "channel " + fmt.Sprint(p.BestWiFi().Channel)
 			}
 			if d.Kind == "ping" || d.Kind == "admin" || d.Kind == "dns" || d.Kind == "routewrong" || d.Kind == "dhcp" {
 				solveLab(&p, d.Kind)

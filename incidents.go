@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"math/rand"
-	"strconv"
 	"strings"
 )
 
@@ -17,6 +16,8 @@ type Incident struct {
 	Gateway        string `json:"gateway,omitempty"`
 	RouteRemoved   bool   `json:"route_removed,omitempty"`
 	DHCPNetwork    bool   `json:"dhcp_network,omitempty"`
+	RFNoise        [3]int `json:"rf_noise,omitempty"`
+	AntennaFixed   bool   `json:"antenna_fixed,omitempty"`
 	Stolen         int    `json:"stolen,omitempty"`
 }
 type FaultDef struct {
@@ -25,16 +26,19 @@ type FaultDef struct {
 }
 
 var Faults = []FaultDef{
-	{"wifi", "WI-FI INTERFERENCE", "Wi-Fi retries rising.", "show wifi; channel 1/6/11", "channel", 18},
+	{"wifi", "WI-FI INTERFERENCE", "Wi-Fi retries rising.", "wifi scan; wifi set 1/6/11", "channel", 13},
 	{"ping", "WAN UNREACHABLE", "8.8.8.8: request timed out.", "show ip route", "config-route", 15},
 	{"sfp", "SFP DISCONNECTED", "Optical link down / LOS.", "show interfaces; reseat sfp", "reseat sfp", 12},
 	{"power", "POWER OUTAGE", "Mains power lost. Battery running.", "show power; restore power", "restore power", 10},
-	{"army", "LOCAL RF INTERFERENCE", "Simulated military RF noise nearby.", "show wifi; channel 1/6/11", "channel", 9},
+	{"army", "LOCAL RF INTERFERENCE", "Simulated military RF noise nearby.", "wifi scan; wifi set 1/6/11", "channel", 6},
 	{"malware", "MALWARE DETECTED", "CPU busy; cache overloaded.", "scan; quarantine", "quarantine", 5},
 	{"admin", "INTERFACE DOWN", "WAN interface disabled.", "show ip interface brief", "config-interface", 9},
 	{"dns", "DNS FAILURE", "Web names fail; IP may work.", "show hosts", "config-dns", 7},
 	{"routewrong", "WAN UNREACHABLE", "Internet pings time out; local gateway responds.", "show ip route", "config-route", 8},
 	{"dhcp", "CLIENT ADDRESS FAILURE", "LAN client has no IPv4 lease.", "show ip dhcp pool", "config-dhcp", 6},
+	{"appliance", "APPLIANCE RF NOISE", "Wi-Fi retries spike near an appliance.", "wifi scan; choose link quality >=65%", "channel", 3},
+	{"congestion", "WI-FI CONGESTION", "Office airtime is overloaded.", "wifi scan; choose link quality >=65%", "channel", 3},
+	{"antenna", "ANTENNA FAULT", "All channels have weak signal despite low noise.", "wifi inspect; reseat antenna; wifi scan; wifi set", "channel", 2},
 	{"hacker", "UNAUTHORIZED ACCESS", "Management hijacked; coins stolen!", "show security; lockout", "lockout", 1},
 }
 
@@ -56,26 +60,6 @@ func (p *Pet) IncidentName() string {
 	}
 	return "ALL SYSTEMS NORMAL"
 }
-func (p *Pet) WiFiQuality(c int) int {
-	if !validChannel(c) || p.Sleeping {
-		return 0
-	}
-	if p.Incident != nil {
-		switch p.Incident.Kind {
-		case "wifi", "army":
-			if c == p.Incident.BlockedChannel {
-				return 15
-			}
-			return 88
-		case "power":
-			return 0
-		}
-	}
-	if p.Sleeping {
-		return 0
-	}
-	return max(0, min(100, int(p.Mood)))
-}
 func (p *Pet) InitIncidents() {
 	if !validChannel(p.Channel) {
 		p.Channel = 6
@@ -89,6 +73,7 @@ func (p *Pet) InitIncidents() {
 			if !validChannel(p.Incident.BlockedChannel) {
 				p.Incident.BlockedChannel = p.Channel
 			}
+			p.Incident.initRF(rand.New(rand.NewSource(int64(p.Born) + int64(p.Incident.Elapsed))))
 		}
 	}
 	if p.Incident == nil && p.NextIncident <= 0 {
@@ -104,6 +89,7 @@ func (p *Pet) startIncident(kind string) string {
 		return ""
 	}
 	p.Incident = &Incident{Kind: kind, BlockedChannel: p.Channel, Gateway: fmt.Sprintf("192.168.%d.1", 10+rand.Intn(200))}
+	p.Incident.initRF(rand.New(rand.NewSource(rand.Int63())))
 	p.damageIncident(true)
 	msg := "ALERT: " + d.Name
 	p.Log(msg)
@@ -119,12 +105,15 @@ func (p *Pet) damageIncident(initial bool) string {
 		dmg = 10
 	}
 	switch i.Kind {
-	case "wifi", "army":
+	case "wifi", "army", "appliance", "congestion", "antenna":
 		loss := 20.0
 		if p.Owned["analyzer"] {
 			loss = 8
 		}
 		p.Mood = clamp(p.Mood - loss)
+		if p.Owned["rfshield"] {
+			dmg *= .5
+		}
 		if i.Kind == "army" {
 			p.Mood = clamp(p.Mood - 8)
 		}
@@ -209,7 +198,7 @@ func (p *Pet) resolveIncident() string {
 	i := p.Incident
 	d, _ := faultDef(i.Kind)
 	switch i.Kind {
-	case "wifi", "army":
+	case "wifi", "army", "appliance", "congestion", "antenna":
 		p.Mood = clamp(p.Mood + 30)
 	case "ping", "sfp", "admin", "dns", "routewrong", "dhcp":
 		p.Hunger = clamp(p.Hunger + 25)
@@ -245,6 +234,9 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 			return r
 		}
 	}
+	if cmd == "show wifi" || cmd == "reseat antenna" || strings.HasPrefix(cmd, "wifi ") || strings.HasPrefix(cmd, "channel ") {
+		return p.wifiCommand(cmd)
+	}
 	if isLabCommand(cmd) {
 		return p.LabCommand(cmd)
 	}
@@ -260,8 +252,6 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		}
 		d, _ := faultDef(kind)
 		return result(d.Name, d.Symptom, p.IncidentStage(), "Type hint only if stuck.")
-	case "show wifi":
-		return result(fmt.Sprintf("2.4GHz | current CH %d", p.Channel), fmt.Sprintf("CH 1: %d%%  CH 6: %d%%  CH 11: %d%%", p.WiFiQuality(1), p.WiFiQuality(6), p.WiFiQuality(11)), "Switch: channel 1, 6 or 11")
 	case "ping 8.8.8.8":
 		if kind == "hacker" {
 			return result("Management hijacked. Run lockout.")
@@ -304,27 +294,7 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		}
 		return result("Security scan: no threats detected.")
 	}
-	if strings.HasPrefix(cmd, "channel ") {
-		if kind == "hacker" {
-			return result("Management hijacked. Run lockout.")
-		}
-		c, e := strconv.Atoi(strings.TrimPrefix(cmd, "channel "))
-		if e != nil || !validChannel(c) {
-			return result("Valid channels: 1, 6, 11")
-		}
-		if p.Sleeping || kind == "power" {
-			return result("Restore power / boot before switching.")
-		}
-		if kind == "wifi" || kind == "army" {
-			if c == i.BlockedChannel {
-				return result("Channel still noisy. Choose another.")
-			}
-			p.Channel = c
-			return result(fmt.Sprintf("Switched to CH %d.", c), p.resolveIncident())
-		}
-		p.Channel = c
-		return result(fmt.Sprintf("Wi-Fi switched to CH %d.", c))
-	}
+
 	if p.Sleeping {
 		return result("Boot the device first.")
 	}

@@ -1,3 +1,13 @@
+# Wime v0.4 — Spectrum Lab
+
+- Friendly red expressions for anger, fear, panic, frustration, hurt and critical health; smoother gaze and mouth motion.
+- Four readable color-coded status meters, ten hearts, active channel and XP in the compact HUD.
+- Dedicated Wi-Fi spectrum panel, persistent randomized multi-channel interference and separate noise/quality values.
+- Appliance noise, office congestion and antenna faults; choose a channel with at least 65% quality or reseat the antenna first.
+- New commands: `wifi scan`, `wifi status`, `wifi inspect`, `wifi set`, `wifi reset`, `wifi auto`, `reseat antenna`; legacy aliases preserved.
+- New antenna, smart channel and RF shielding upgrades; analyzer recommends the best channel.
+- Existing saves, 13 device stages and all six games retained.
+
 # Wime v0.3 — Friendly Network Lab
 
 - Rounded game interface, gentler animated eyes and mouths, calmer lab, larger arcade tiles and refreshed shop.

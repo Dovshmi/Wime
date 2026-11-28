@@ -1,11 +1,14 @@
 package main
 
-// Pure animation model. Blink is independent of emotion; eyes never turn red,
-// become crosses, or take a threatening shape even during a security incident.
+import "math"
+
+// Rounded warning expressions, independently animated gaze, eyelids and mouth.
 type FacePose struct {
 	Height, Gaze, Highlight         int
 	Wink, Crescent, Sleepy, Worried bool
 	Mouth                           string
+	Warning, Angry                  bool
+	MouthHeight, Tilt               int
 }
 
 func facePose(face string, ms int64) FacePose {
@@ -19,7 +22,34 @@ func facePose(face string, ms int64) FacePose {
 		p.Height = 8
 		p.Sleepy = true
 		p.Mouth = "soft"
-	case "scared", "sick", "annoyed", "worried", "sad", "disappointed":
+	case "angry", "frustrated", "annoyed":
+		p.Warning = true
+		p.Angry = true
+		p.Height = 12
+		p.Mouth = "pout"
+		p.Tilt = 2
+		if face == "frustrated" {
+			p.Height = 9
+			p.Tilt = 1
+		}
+	case "scared", "panicked":
+		p.Warning = true
+		p.Worried = true
+		p.Height = 19
+		p.Mouth = "surprise"
+		p.MouthHeight = 7 + int(2*math.Sin(float64(ms)/145))
+		if face == "panicked" {
+			p.MouthHeight = 8 + int(2*math.Sin(float64(ms)/85))
+		}
+	case "hurt", "sick", "critical":
+		p.Warning = true
+		p.Worried = true
+		p.Height = 10
+		p.Mouth = "soft"
+		if face == "critical" {
+			p.Height = 7
+		}
+	case "worried", "sad", "disappointed":
 		p.Height = 14
 		p.Worried = true
 		p.Mouth = "soft"
@@ -42,18 +72,23 @@ func facePose(face string, ms int64) FacePose {
 		p.Height = 12
 		p.Mouth = "open"
 	}
+	if face == "worried" {
+		p.Warning = true
+		p.Mouth = "soft"
+	}
 	if !p.Sleepy && !p.Crescent {
-		switch (ms / 1700) % 5 {
-		case 1:
-			p.Gaze = -2
-			p.Highlight = -1
-		case 3:
-			p.Gaze = 2
-			p.Highlight = 2
-		}
+		p.Gaze = int(math.Round(2 * math.Sin(float64(ms)/650)))
+		p.Highlight = p.Gaze / 2
 	}
 	// Short close/hold/open animation, even during faults.
-	phase := ms % 4200
+	period := int64(4200)
+	if face == "panicked" {
+		period = 2200
+	}
+	if face == "critical" {
+		period = 6200
+	}
+	phase := ms % period
 	if face != "sleep" && phase < 240 {
 		switch {
 		case phase < 55:
@@ -65,6 +100,9 @@ func facePose(face string, ms int64) FacePose {
 		default:
 			p.Height = min(p.Height, 13)
 		}
+	}
+	if p.Mouth == "open" {
+		p.MouthHeight = 7 + int(2*math.Sin(float64(ms)/100))
 	}
 	if face == "blink" {
 		p.Height = 3

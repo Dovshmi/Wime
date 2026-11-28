@@ -197,6 +197,7 @@ type App struct {
 	lines         []string
 	help          bool
 	expanded      bool
+	wifiView      bool
 	scroll        int
 }
 
@@ -273,7 +274,7 @@ func (a *App) draw(dc uintptr) {
 	oval(dc, 30, 16, 5, 8, mint)
 	rounded(dc, 24, 26, 5, 3, 3, mint)
 	label(dc, 52, 3, 186, 24, "Bagir", "head", ink, 0)
-	label(dc, 53, 26, 188, 14, "WIME  /  v0.3", "tiny", muted, 0)
+	label(dc, 53, 26, 188, 14, "WIME  /  v0.4", "tiny", muted, 0)
 
 	card(dc, 250, 6, 98, 34)
 	pixelIcon(dc, "coin", 259, 15, 2, gold)
@@ -284,6 +285,9 @@ func (a *App) draw(dc uintptr) {
 		a.shopScene(dc)
 	} else if a.tab == 1 && a.game == nil {
 		a.arcadeHub(dc)
+	} else if a.tab == 0 && a.wifiView {
+		a.wifiScene(dc)
+		a.stats(dc)
 	} else if a.tab == 0 && a.expanded {
 		a.expandedConsole(dc)
 	} else {
@@ -313,6 +317,7 @@ func (a *App) draw(dc uintptr) {
 			a.setTab(ii)
 			if ii == 0 {
 				a.expanded = false
+				a.wifiView = false
 				a.scroll = 0
 			}
 		}})
@@ -333,49 +338,6 @@ func (a *App) draw(dc uintptr) {
 	if a.saveErr || a.loadErr {
 		label(dc, 12, 39, 336, 12, "SAVE UNAVAILABLE - check Bagir folder", "tiny", pink, 0)
 	}
-}
-func (a *App) stats(dc uintptr) {
-	card(dc, 12, 289, 336, 53)
-	for i, v := range []struct {
-		name string
-		val  float64
-		c    uint32
-	}{{"TRF", a.pet.Hunger, gold}, {"PWR", a.pet.Energy, purple}, {"CACHE", a.pet.Clean, 0x80c9f4}} {
-		x := 19 + i*110
-		label(dc, x, 292, 102, 13, fmt.Sprintf("%s %d%%", v.name, int(v.val)), "tiny", v.c, 0)
-		fill(dc, x, 306, 101, 2, edge)
-		fill(dc, x, 306, int(v.val)*101/100, 2, v.c)
-	}
-	for i := 0; i < 10; i++ {
-		c := uint32(0x41485b)
-		if i < a.pet.Hearts() {
-			c = pink
-		}
-		pixelIcon(dc, "heart", 19+i*10, 313, 1, c)
-	}
-	label(dc, 122, 309, 38, 14, fmt.Sprintf("%d/10", a.pet.Hearts()), "tiny", muted, 0)
-	for i, ch := range []int{1, 6, 11} {
-		x := 163 + i*59
-		q := a.pet.WiFiQuality(ch)
-		c := mint
-		if q < 30 {
-			c = pink
-		} else if q < 65 {
-			c = gold
-		}
-		if ch == a.pet.Channel {
-			fill(dc, x, 310, 55, 15, 0x304050)
-		}
-		label(dc, x, 310, 55, 15, fmt.Sprintf("%d:%d%%", ch, q), "tiny", c, 1)
-	}
-	p, t := a.pet.Progress()
-	s := fmt.Sprintf("XP %d/%d", p, t)
-	if _, ok := a.pet.NextDevice(); !ok {
-		s = "MAX LV"
-	}
-	label(dc, 19, 326, 83, 12, s, "tiny", muted, 0)
-	fill(dc, 105, 330, 233, 3, edge)
-	fill(dc, 105, 330, 233*p/t, 3, mint)
 }
 func (a *App) startGame(kind string) {
 	if a.game != nil {
@@ -610,7 +572,7 @@ func main() {
 	style := uintptr(0x00CA0000)
 	r := rect{0, 0, W, H}
 	adjust.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0)
-	title := wide("Wime | Bagir Network Lab v0.3")
+	title := wide("Wime | Bagir Network Lab v0.4")
 	hw, _, _ := create.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), style, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), 0, 0, inst, 0)
 	if hw == 0 {
 		return

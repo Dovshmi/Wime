@@ -172,7 +172,7 @@ func (p *Pet) Act(action string, now time.Time) string {
 		p.Mood = clamp(p.Mood + 4)
 		p.XP += 4
 	case "pet":
-		if p.Incident != nil && (p.Incident.Kind == "ping" || p.Incident.Kind == "sfp" || p.Incident.Kind == "power" || p.Incident.Kind == "wifi" || p.Incident.Kind == "army") {
+		if p.Incident != nil && (p.Incident.Kind == "ping" || p.Incident.Kind == "sfp" || p.Incident.Kind == "power" || isRF(p.Incident.Kind)) {
 			return "Link fault. Run diagnose."
 		}
 		if p.Mood >= 99 {
@@ -257,6 +257,7 @@ var Items = []Item{{"loft", "Access lab", "room", 0}, {"void", "Neon NOC", "room
 	{"ice", "Glacier lab", "room", 35}, {"sunset", "Amber lab", "room", 38},
 	{"fan", "Cooling fan", "furniture", 25}, {"monitor", "NOC monitor", "furniture", 30}, {"beacon", "Alarm beacon", "furniture", 18}, {"plant", "Rack plant", "furniture", 12},
 	{"analyzer", "RF analyzer", "furniture", 42}, {"spares", "Spare optics", "furniture", 32}, {"shield", "Security module", "furniture", 60}, {"scanner", "Malware scanner", "furniture", 45}, {"cooling", "Precision cooling", "furniture", 40}, {"backup", "Battery bank", "furniture", 55},
+	{"antenna", "High-gain antenna", "furniture", 35}, {"autochannel", "Smart channel module", "furniture", 55}, {"rfshield", "RF shielding", "furniture", 45},
 	{"expressive", "Playful face", "expression", 28}, {"neonface", "Neon face", "expression", 32}}
 
 func (p *Pet) Equip(id string) string {
