@@ -1,0 +1,56 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test
+        run: go test ./...
+      - name: Build portable executable
+        shell: pwsh
+        run: |
+          $env:GOOS = 'windows'
+          $env:GOARCH = 'amd64'
+          $env:CGO_ENABLED = '0'
+          go build -trimpath -ldflags="-H windowsgui -s -w" -o Wime.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content VERSION -Raw).Trim()
+          Compress-Archive -Path Wime.exe,README.md,CHANGELOG.md -DestinationPath "Wime-$version-Windows-x64.zip"
+          Get-FileHash "Wime-$version-Windows-x64.zip" -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wime-Windows-x64
+          path: Wime-*-Windows-x64.zip
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Wime-Windows-x64
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(tr -d '\r\n' < VERSION)"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$tag" ]]; then exit 1; fi
+          if gh release view "$tag" >/dev/null 2>&1; then echo "Release already exists; skipping."; exit 0; fi
+          sha256sum Wime-*-Windows-x64.zip > SHA256SUMS.txt
+          gh release create "$tag" Wime-*-Windows-x64.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "Wime $tag" --notes-file CHANGELOG.md

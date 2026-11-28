@@ -1,0 +1,37 @@
+# WIME — BAGIR v0.1 — NOC Training Edition
+
+Portable Windows x64 game, 360 x 540 logical pixels. Extract ZIP and launch Wime.exe. No installation or dependencies. Unsigned executable. All networking and security operations are simulated locally; the CLI does not execute OS commands, contact devices, or alter real configuration. The same %APPDATA%/Bagir/network.json save is used as v4/v5. Back up that file if desired; don't run older versions concurrently.
+
+## What's new
+- 15 context-sensitive facial states: happy, blink, sleep, tired, curious, hungry, eating, sad, annoyed, worried, scared, sick, dizzy, excited/relieved (the last two share a sprite). Only eyes and mouth are drawn. All 13 device stages remain unchanged.
+- Nine fault types. Three are stateful IOS-style configuration labs. Wrong next hops and invalid configuration modes cannot resolve the fault. Installing the fix is not enough: return to EXEC and verify connectivity. A simulated gateway varies each routing incident. `hint` gives the next step, and `diagnose` reports the symptom, not the full solution.
+- Two additional games, for a total of six. Subnet Lab generates IPv4 addresses and /16–/30 prefixes, asks for network, mask, broadcast, first and last host, and usable host count. Four distinct choices, 60 seconds, three lives; keyboard 1–4 or mouse. Initially /24–/30; wider prefixes appear as rounds advance. No /31 or /32 special cases.
+- CLI Sprint: 60-second copy-typing race, 32 commands across Cisco IOS, Juniper Junos, Alcatel/Nokia SR OS, Alcatel OmniSwitch AOS and FortiOS. Exact command words (case/whitespace normalized); Enter submits. Typo: retry; `skip` advances without points. Clipboard, history and autocomplete disabled during sprint. Both games have streak bonuses, XP, coins and persistent best scores.
+
+## Troubleshooting
+The lab uses simplified IOS-style syntax regardless of current pet hardware. It is not a complete Cisco emulator. Game-only physical/security repair commands remain available for the other events. All commands are simulated.
+
+Routing incident: `ping 8.8.8.8` -> `show ip route` -> `configure terminal` -> `ip route 0.0.0.0 0.0.0.0 <displayed gateway>` -> `end` -> `ping 8.8.8.8`. `renew wan` no longer fixes missing routes.
+
+Interface incident: `show ip interface brief` -> `configure terminal` -> `interface gigabitethernet0/0` -> `no shutdown` -> `end` -> `ping 8.8.8.8`.
+
+DNS incident: `ping 8.8.8.8` may succeed while `ping example.com` fails. `show hosts` -> `configure terminal` -> `ip name-server 8.8.8.8` -> `end` -> `ping example.com`.
+
+Other incidents: Wi-Fi/RF interference (`show wifi`, `channel 1/6/11` choosing a clear channel), SFP (`show interfaces`, `reseat sfp`), power (`show power`, `restore power`), malware (`scan`, `quarantine`), hacker (`show security`, `lockout`). Hacker is 1% of random incidents and steals at most 16 coins per incident. First incident after 90 seconds online, next 120–240 seconds after resolution; health damage every 35 seconds while unresolved. No incident damage while closed. Ordinary offline care-stat decay remains. Ten hearts, no permanent death.
+
+Care commands: `send`, `send burst`, `ping`, `flush`, `repair`, `standby`, `boot`. Arcade: `play subnet`, `play typing`, `play packets`, `play sequence`, `play route`, `play firewall`. `show levels`, `shop`, `help`, `log`, `hint`. Tab autocomplete and arrows for history outside CLI Sprint. Esc cancels a game.
+
+## Command references
+Cisco IOS default routes: https://www.cisco.com/c/en/us/support/docs/ip/routing-information-protocol-rip/16448-default.html
+Junos operational mode: https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/command/show-interfaces-terse.html
+Nokia SR OS: https://documentation.nokia.com/sr/25-10/7750-sr/books/services-configuration-reference/show-commands.html
+FortiOS: https://docs.fortinet.com/document/fortigate/7.6.0/cli-troubleshooting-cheat-sheet/420966/cli-troubleshooting-cheat-sheet
+OmniSwitch AOS syntax varies by model and software release; use device documentation in production.
+
+## Build
+Go 1.22+; run build.bat on Windows or `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-H windowsgui -s -w" -o Wime.exe .`.
+`go test ./...` tests the game model, all incidents, save migration, the configuration labs, 10,000 generated subnet questions, typing score and timeout, and facial-state selection. The Windows GUI is cross-compiled; interactive Windows testing remains outstanding.
+
+## Releases
+
+Version 0.1 is the first public version of the Bagir prototype, published as Wime. The existing local save path is intentionally unchanged. On GitHub, the Windows build workflow tests and packages the executable; a successful main-branch or matching version-tag build publishes a release if that version does not already exist. Executables and local save data are excluded from Git. No license is specified yet.
