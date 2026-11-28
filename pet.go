@@ -10,6 +10,8 @@ import (
 )
 
 type Pet struct {
+	Expression   string          `json:"expression,omitempty"`
+	Mission      Mission         `json:"mission"`
 	Channel      int             `json:"channel"`
 	Incident     *Incident       `json:"incident,omitempty"`
 	NextIncident int             `json:"next_incident"`
@@ -43,7 +45,7 @@ type Pet struct {
 }
 
 func NewPet(now time.Time) Pet {
-	return Pet{Channel: 6, NextIncident: 90, Version: 1, Born: now.Unix(), Updated: now.Unix(), Hunger: 85, Mood: 85, Energy: 90, Clean: 90, Health: 100, Coins: 30, Owned: map[string]bool{"loft": true, "none": true}, Room: "loft", Accessory: "none", Days: 1, LastDay: now.Format("2006-01-02"), Events: []string{"HT router booted. Welcome to the lab!"}}
+	return Pet{Mission: Mission{Day: now.Format("2006-01-02")}, Channel: 6, NextIncident: 90, Version: 1, Born: now.Unix(), Updated: now.Unix(), Hunger: 85, Mood: 85, Energy: 90, Clean: 90, Health: 100, Coins: 30, Owned: map[string]bool{"loft": true, "none": true}, Room: "loft", Accessory: "none", Days: 1, LastDay: now.Format("2006-01-02"), Events: []string{"HT router booted. Welcome to the lab!"}}
 }
 func clamp(v float64) float64 { return math.Max(0, math.Min(100, v)) }
 func (p *Pet) Level() int     { return p.Device().Level }
@@ -93,12 +95,20 @@ func (p *Pet) Tick(now time.Time) {
 		h := math.Min(hours, 0.25)
 		hours -= h
 		p.Hunger = clamp(p.Hunger - 3.5*h)
-		p.Clean = clamp(p.Clean - 2.5*h)
+		cacheRate := 2.5
+		if p.Owned["fan"] {
+			cacheRate *= .75
+		}
+		p.Clean = clamp(p.Clean - cacheRate*h)
 		if p.Sleeping {
 			p.Energy = clamp(p.Energy + 18*h)
 			p.Mood = clamp(p.Mood - 0.5*h)
 		} else {
-			p.Energy = clamp(p.Energy - 3*h)
+			powerRate := 3.0
+			if p.Owned["cooling"] {
+				powerRate *= .75
+			}
+			p.Energy = clamp(p.Energy - powerRate*h)
 			p.Mood = clamp(p.Mood - 3*h)
 		}
 		if p.Hunger < 20 || p.Clean < 20 || p.Energy < 12 {
@@ -107,6 +117,7 @@ func (p *Pet) Tick(now time.Time) {
 			p.Health = clamp(p.Health + 2*h)
 		}
 	}
+	p.RefreshMission(now)
 	day := now.Format("2006-01-02")
 	if day != p.LastDay {
 		p.LastDay = day
@@ -242,7 +253,11 @@ type Item struct {
 	Price          int
 }
 
-var Items = []Item{{"loft", "Access lab", "room", 0}, {"void", "Neon NOC", "room", 22}, {"forest", "Core lab", "room", 28}, {"none", "Stock chassis", "accessory", 0}, {"scarf", "Crimson LED", "accessory", 18}, {"crown", "Gold LED", "accessory", 35}, {"shelf", "Patch panel", "furniture", 24}, {"tunnel", "Cable tray", "furniture", 32}, {"lamp", "UPS module", "furniture", 20}}
+var Items = []Item{{"loft", "Access lab", "room", 0}, {"void", "Neon NOC", "room", 22}, {"forest", "Core lab", "room", 28}, {"none", "Stock chassis", "accessory", 0}, {"scarf", "Crimson LED", "accessory", 18}, {"crown", "Gold LED", "accessory", 35}, {"shelf", "Patch panel", "furniture", 24}, {"tunnel", "Cable tray", "furniture", 32}, {"lamp", "UPS module", "furniture", 20},
+	{"ice", "Glacier lab", "room", 35}, {"sunset", "Amber lab", "room", 38},
+	{"fan", "Cooling fan", "furniture", 25}, {"monitor", "NOC monitor", "furniture", 30}, {"beacon", "Alarm beacon", "furniture", 18}, {"plant", "Rack plant", "furniture", 12},
+	{"analyzer", "RF analyzer", "furniture", 42}, {"spares", "Spare optics", "furniture", 32}, {"shield", "Security module", "furniture", 60}, {"scanner", "Malware scanner", "furniture", 45}, {"cooling", "Precision cooling", "furniture", 40}, {"backup", "Battery bank", "furniture", 55},
+	{"expressive", "Playful face", "expression", 28}, {"neonface", "Neon face", "expression", 32}}
 
 func (p *Pet) Equip(id string) string {
 	if p.Incident != nil && p.Incident.Kind == "hacker" {
@@ -262,6 +277,8 @@ func (p *Pet) Equip(id string) string {
 		}
 		if i.Kind == "room" {
 			p.Room = id
+		} else if i.Kind == "expression" {
+			p.Expression = id
 		} else if i.Kind == "furniture" {
 			return "Placed: " + i.Name
 		} else {
@@ -287,6 +304,7 @@ func LoadPet(path string, now time.Time) (Pet, error) {
 	if err != nil {
 		return p, err
 	}
+	p.Mission = Mission{} // old saves must start with current counter baselines
 	if err = json.Unmarshal(b, &p); err != nil {
 		return NewPet(now), err
 	}
@@ -296,6 +314,7 @@ func LoadPet(path string, now time.Time) (Pet, error) {
 	if p.Owned == nil {
 		p.Owned = map[string]bool{}
 	}
+	p.RefreshMission(now)
 	p.Owned["loft"] = true
 	p.Owned["none"] = true
 	for _, v := range []*float64{&p.Hunger, &p.Mood, &p.Energy, &p.Clean, &p.Health} {

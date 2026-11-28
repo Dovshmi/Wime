@@ -116,7 +116,11 @@ func (p *Pet) damageIncident(initial bool) string {
 	}
 	switch i.Kind {
 	case "wifi", "army":
-		p.Mood = clamp(p.Mood - 20)
+		loss := 20.0
+		if p.Owned["analyzer"] {
+			loss = 8
+		}
+		p.Mood = clamp(p.Mood - loss)
 		if i.Kind == "army" {
 			p.Mood = clamp(p.Mood - 8)
 		}
@@ -124,19 +128,35 @@ func (p *Pet) damageIncident(initial bool) string {
 		p.Hunger = clamp(p.Hunger - 15)
 		p.Mood = clamp(p.Mood - 8)
 	case "sfp":
-		p.Hunger = clamp(p.Hunger - 20)
+		loss := 20.0
+		if p.Owned["spares"] {
+			loss = 8
+			dmg *= .5
+		}
+		p.Hunger = clamp(p.Hunger - loss)
 	case "power":
 		loss := 22.0
 		if p.Owned["lamp"] {
 			loss = 8
 		}
+		if p.Owned["backup"] {
+			dmg *= .5
+		}
 		p.Energy = clamp(p.Energy - loss)
 	case "malware":
-		p.Clean = clamp(p.Clean - 23)
+		loss := 23.0
+		if p.Owned["scanner"] {
+			loss = 9
+		}
+		p.Clean = clamp(p.Clean - loss)
 		p.Energy = clamp(p.Energy - 10)
 	case "hacker":
 		p.Clean = clamp(p.Clean - 12)
-		stolen := min(p.Coins, min(4, 16-i.Stolen))
+		cap, rate := 16, 4
+		if p.Owned["shield"] {
+			cap, rate = 8, 2
+		}
+		stolen := min(p.Coins, min(rate, cap-i.Stolen))
 		if stolen > 0 {
 			p.Coins -= stolen
 			i.Stolen += stolen

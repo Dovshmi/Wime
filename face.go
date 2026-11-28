@@ -25,11 +25,17 @@ func (p *Pet) Face(anim string, ms int64) string {
 	case "snack", "meal":
 		return "eating"
 	case "wash":
-		return "happy"
+		return "smug"
 	case "heal":
 		return "relieved"
 	case "pet":
-		return "happy"
+		return "love"
+	case "sleep":
+		return "boot"
+	case "thinking":
+		return "thinking"
+	case "lose":
+		return "disappointed"
 	}
 	if p.Health < 40 {
 		return "sick"
@@ -45,6 +51,12 @@ func (p *Pet) Face(anim string, ms int64) string {
 	}
 	if p.Clean < 30 {
 		return "annoyed"
+	}
+	if p.Expression == "expressive" && ms%14000 > 12500 {
+		return "wink"
+	}
+	if ms%19000 > 17200 {
+		return "smug"
 	}
 	if ms%9600 > 8700 {
 		return "curious"

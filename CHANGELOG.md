@@ -1,3 +1,10 @@
+# Wime v0.2 — Living Lab
+
+- Larger animated network lab and device, 48% shorter status HUD.
+- Expanded expressive face, contextual effects, optional animated props.
+- Four-category shop, 23 items, functional defense and maintenance upgrades.
+- Daily objectives and one-time daily rewards. Existing saves, 13 stages, nine incidents and six games retained.
+
 # Changelog
 
 ## 0.1 — Initial public release

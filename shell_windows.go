@@ -136,6 +136,8 @@ func (a *App) submit() {
 	}
 	a.histIndex = len(a.history)
 	a.addLine("> " + raw)
+	a.anim = "thinking"
+	a.animUntil = time.Now().Add(500 * time.Millisecond)
 	c := parseCommand(raw)
 	switch c.Kind {
 	case "network":
@@ -183,22 +185,49 @@ func (a *App) submit() {
 			a.startGame(c.Arg)
 		}
 	case "shop":
-		a.furniturePage = false
+		a.shopCategory = 0
+		a.shopPage = 0
 		a.setTab(2)
 	case "furniture":
-		a.furniturePage = true
+		a.shopCategory = 1
+		a.shopPage = 0
 		a.setTab(2)
 	case "use":
 		a.useFurniture(c.Arg)
 	case "equip":
 		for _, it := range Items {
 			if it.ID == c.Arg {
-				a.furniturePage = it.Kind == "furniture"
+				for j, cat := range shopCategories {
+					if shopDetails[it.ID].Category == cat {
+						a.shopCategory = j
+						a.shopPage = 0
+					}
+				}
 				break
 			}
 		}
 		a.setTab(2)
 		a.say(a.pet.Equip(c.Arg), "")
+		a.save()
+	case "mission":
+		a.setTab(0)
+		a.pet.RefreshMission(time.Now())
+		r, g, c := a.pet.MissionProgress()
+		a.addLine(fmt.Sprintf("Daily: fixes %d/3 | games %d/2", r, g))
+		a.addLine(fmt.Sprintf("Care %d/5 | claim when complete", c))
+	case "claim":
+		a.setTab(0)
+		before := a.pet.DeviceIndex()
+		a.say(a.pet.ClaimMission(time.Now()), "win")
+		a.checkEvolution(before)
+		a.save()
+	case "lab":
+		a.setTab(0)
+		a.say("Lab gear is always active. Type shop.", "thinking")
+	case "face":
+		a.pet.Expression = ""
+		a.setTab(0)
+		a.say("Stock face restored.", "pet")
 		a.save()
 	case "levels":
 		a.setTab(4)
@@ -222,7 +251,7 @@ func (a *App) submit() {
 func (a *App) shell(dc uintptr) {
 	card(dc, 12, 380, 336, 94)
 	if a.help {
-		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / repair / standby / boot", "play subnet / play typing / play / shop", "show wifi / channel 1|6|11 / scan"}
+		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / repair / standby / boot", "play subnet / play typing / shop / mission", "show wifi / channel 1|6|11 / scan"}
 		for i, s := range rows {
 			label(dc, 20, 384+i*17, 320, 17, s, "mono", ink, 0)
 		}

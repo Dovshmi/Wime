@@ -1,4 +1,4 @@
-# WIME — BAGIR v0.1 — NOC Training Edition
+# WIME — BAGIR v0.2 — Living Lab Edition
 
 Portable Windows x64 game, 360 x 540 logical pixels. Extract ZIP and launch Wime.exe. No installation or dependencies. Unsigned executable. All networking and security operations are simulated locally; the CLI does not execute OS commands, contact devices, or alter real configuration. The same %APPDATA%/Bagir/network.json save is used as v4/v5. Back up that file if desired; don't run older versions concurrently.
 
@@ -35,3 +35,6 @@ Go 1.22+; run build.bat on Windows or `GOOS=windows GOARCH=amd64 CGO_ENABLED=0 g
 ## Releases
 
 Version 0.1 is the first public version of the Bagir prototype, published as Wime. The existing local save path is intentionally unchanged. On GitHub, the Windows build workflow tests and packages the executable; a successful main-branch or matching version-tag build publishes a release if that version does not already exist. Executables and local save data are excluded from Git. No license is specified yet.
+
+## Version 0.2 — Living Lab
+The lab viewport is 336 × 235 logical pixels (previously 336 × 170), and the status HUD is 53 pixels tall (previously 102). The larger animated device has a high-contrast face, eye highlights, blink/wink, mouth animation, idle motion, animated antennas, fault shake, and celebration effects. Rack lights, cables, monitor and cooling fan animate; optional items appear in the lab. The four-category market has 23 items; use the Shop tab, category tabs, next/previous page, or `buy <id>`. Gear/defense stays active once bought. Themes, LED colors and face packs are independently equipped. `face stock` resets the face pack. Functional upgrades: fan reduces cache drain by 25%, cooling reduces online power drain by 25%, analyzer reduces RF signal damage, spares reduce SFP damage, shield caps simulated hacker theft at eight coins, scanner reduces malware cache loss, and backup halves outage health damage. Existing UPS reduces power loss. Daily objective: resolve 3 incidents, complete 2 scoring games and perform 5 care actions; `mission` checks progress, `claim` awards 25 coins and 30 XP once per local day. Existing saves migrate automatically.

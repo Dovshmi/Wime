@@ -6,6 +6,12 @@ type Command struct{ Kind, Arg string }
 
 var commandList = []string{"help", "send", "send burst", "ping", "flush", "repair", "standby", "boot", "show version", "show status", "show levels", "levels", "upgrade", "play packets", "play sequence", "play route", "play firewall", "buy patch", "buy cables", "buy ups", "feed", "feed meal", "shower", "pet", "sleep", "wake", "heal", "play", "play catch", "play memory", "play hunt", "play dodge", "use bed", "use tree", "use bowl", "use rug", "use window", "use scratch", "use toy", "use shelf", "use tunnel", "buy shelf", "buy tunnel", "buy lamp", "furniture", "shop", "buy scarf", "buy crown", "buy forest", "buy void", "equip none", "equip loft", "equip scarf", "equip crown", "equip forest", "equip void", "status", "log", "home", "clear", "stop", "diagnose", "show faults", "show wifi", "channel 1", "channel 6", "channel 11", "ping 8.8.8.8", "show interfaces", "renew wan", "reseat sfp", "show power", "restore power", "scan", "show security", "quarantine", "lockout", "play subnet", "play typing", "show ip route", "show ip interface brief", "show running-config", "show hosts", "show ip dns", "configure terminal", "interface gigabitethernet0/0", "no shutdown", "end", "ip route 0.0.0.0 0.0.0.0", "ip name-server 8.8.8.8", "ping gateway", "ping example.com", "hint"}
 
+func init() {
+	for _, it := range Items {
+		commandList = append(commandList, "buy "+it.ID)
+	}
+	commandList = append(commandList, "mission", "claim", "lab", "face stock")
+}
 func normalize(s string) string {
 	return strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(strings.ToLower(s)), "/")), " ")
 }
@@ -105,9 +111,13 @@ func parseCommand(s string) Command {
 		if arg == "" {
 			return Command{"furniture", ""}
 		}
-	case "help", "shop", "status", "log", "home", "clear", "stop":
+	case "help", "shop", "status", "log", "home", "clear", "stop", "mission", "claim", "lab":
 		if arg == "" {
 			return Command{k, ""}
+		}
+	case "face":
+		if arg == "stock" {
+			return Command{"face", "stock"}
 		}
 	case "?":
 		return Command{"help", ""}
