@@ -60,7 +60,8 @@ func TestCCNAGames(t *testing.T) {
 			n = n.Add(4 * time.Second)
 			q.Tick(n)
 		}
-		if q.score != 23 || !q.done(n) {
+		expected := 2*len(bank) + len(bank)/3
+		if q.score != expected || !q.done(n) {
 			t.Fatal(k, q.score, q.done(n))
 		}
 		p := NewPet(n)
@@ -70,7 +71,7 @@ func TestCCNAGames(t *testing.T) {
 			t.Fatal(e)
 		}
 		loaded, e := LoadPet(path, n)
-		if e != nil || loaded.ccnaBest(k) != 23 {
+		if e != nil || loaded.ccnaBest(k) != expected {
 			t.Fatal(e, loaded.ccnaBest(k))
 		}
 		if parseCommand("play "+k).Kind != "play" {

@@ -27,7 +27,7 @@ func (a *App) drawHardware(dc uintptr, ms int64, part HardwarePart) {
 	rounded(dc, target.X-13, target.Y-9, 26, 18, 5, c)
 	rounded(dc, target.X-10, target.Y-6, 20, 12, 3, 0x101923)
 	label(dc, max(18, target.X-46), target.Y+10, 92, 12, part.Socket, "tiny", c, 1)
-	if part.ID == "power" || part.ID == "ethernet" {
+	if part.ID == "power" || part.ID == "ethernet" || part.ID == "fiberbreak" {
 		anchor := cablePoint{65, 222}
 		color := uint32(0x54b8d9)
 		if part.ID == "power" {
@@ -42,6 +42,14 @@ func (a *App) drawHardware(dc uintptr, ms int64, part HardwarePart) {
 		rounded(dc, end.X-16, end.Y-13, 32, 26, 7, 0x345165)
 	}
 	switch part.ID {
+	case "dust":
+		rounded(dc, end.X-12, end.Y-4, 24, 8, 3, 0xa6dced)
+		for j := 0; j < 5; j++ {
+			fill(dc, end.X-12+j*3, end.Y+4, 2, 6, gold)
+		}
+	case "batteryfault", "psufault":
+		rounded(dc, end.X-12, end.Y-9, 24, 18, 3, 0x8098ad)
+		pixelIcon(dc, "bolt", end.X-4, end.Y-6, 1, gold)
 	case "fan":
 		rounded(dc, end.X-10, end.Y-10, 20, 20, 4, 0x7d98ad)
 		oval(dc, end.X-7, end.Y-7, 14, 14, 0x172638)
@@ -72,8 +80,14 @@ func (a *App) drawHardware(dc uintptr, ms int64, part HardwarePart) {
 
 func hardwareSocket(port cablePoint, id string) cablePoint {
 	switch id {
-	case "power":
+	case "power", "batteryfault":
 		return cablePoint{276, 214}
+	case "fiberbreak", "opticfault":
+		return port
+	case "psufault":
+		return cablePoint{port.X + 48, port.Y + 10}
+	case "dust":
+		return cablePoint{port.X + 12, port.Y + 10}
 	case "antenna":
 		return cablePoint{port.X + 14, port.Y - 51}
 	case "fan":

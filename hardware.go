@@ -69,7 +69,9 @@ func (p *Pet) InstallPart(id, socket string) string {
 		p.Incident.AntennaFixed = true
 		return p.resolveIncident()
 	}
-	return p.resolveIncident()
+	msg := p.resolveIncident()
+	p.consumeReplacement(part.ID)
+	return msg
 }
 func (p *Pet) Recovering() bool {
 	return !p.Sleeping && p.Incident == nil && p.Hunger >= 65 && p.Clean >= 65 && p.Energy >= 65 && p.WiFiQuality(p.Channel) >= 65

@@ -73,11 +73,11 @@ func modernGame(k string) string {
 	return k
 }
 func ccnaName(k string) string {
-	return map[string]string{"switching": "Switching Lab", "routing": "Routing Lab", "services": "IP Services", "security": "Security Lab"}[k]
+	return map[string]string{"switching": "Switching Lab", "routing": "Routing Lab", "services": "IP Services", "security": "Security Lab", "packet": "Packet Journey", "acl": "Firewall Defender", "cable": "Cable Master", "vlan": "VLAN Builder"}[k]
 }
 func ccnaQuestion(k string, idx int, r *rand.Rand) CCNAQuestion {
 	c := ccnaBanks[k][idx]
-	if idx == 0 {
+	if idx == 0 || k == "packet" || k == "acl" || k == "vlan" {
 		c = dynamicCCNA(k, r)
 	}
 	q := CCNAQuestion{Prompt: c.prompt, Diagram: c.diagram, Choices: [4]string{c.correct, c.wrong1, c.wrong2, c.wrong3}, Explain: c.explain}
@@ -130,7 +130,7 @@ func (q *Game) ccnaNext(n time.Time) {
 }
 func (p *Pet) ccnaBest(k string) int { return p.CCNABests[k] }
 func (p *Pet) ccnaRecord(k string, score int) {
-	if isCCNA(k) {
+	if isCCNA(k) || k == "exam" {
 		if p.CCNABests == nil {
 			p.CCNABests = map[string]int{}
 		}
@@ -154,6 +154,8 @@ func dynamicCCNA(k string, r *rand.Rand) ccnaCard {
 	b := 1 + r.Intn(200)
 	v := 10 + r.Intn(90)
 	switch k {
+	case "packet", "acl", "vlan":
+		return practicalCard(k, r)
 	case "routing":
 		return ccnaCard{fmt.Sprintf("Longest-prefix match for 10.%d.%d.7?", a, b), fmt.Sprintf("R1: /8 | /16 | /24 | default"), fmt.Sprintf("10.%d.%d.0/24", a, b), fmt.Sprintf("10.%d.0.0/16", a), "10.0.0.0/8", "0.0.0.0/0", "The /24 is the most specific matching route."}
 	case "switching":

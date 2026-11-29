@@ -32,7 +32,7 @@ func NewGame(kind string, n time.Time) *Game {
 		return q
 	}
 	switch kind {
-	case "subnet", "typing":
+	case "subnet", "typing", "exam":
 		q.trainingInit(n)
 	case "memory":
 		q.seq = []int{rand.Intn(4), rand.Intn(4), rand.Intn(4)}

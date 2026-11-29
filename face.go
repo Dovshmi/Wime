@@ -7,7 +7,7 @@ func (p *Pet) Face(anim string, ms int64) string {
 	}
 	if p.Incident != nil {
 		switch p.Incident.Kind {
-		case "power":
+		case "power", "psufault":
 			return "panicked"
 		case "hacker":
 			return "scared"
@@ -15,7 +15,7 @@ func (p *Pet) Face(anim string, ms int64) string {
 			return "hurt"
 		case "wifi", "army", "appliance", "congestion":
 			return "angry"
-		case "antenna", "fan", "ram", "module", "ethernet":
+		case "antenna", "fan", "ram", "module", "ethernet", "fiberbreak", "opticfault", "batteryfault", "dust":
 			return "frustrated"
 		default:
 			if p.Health < 25 {

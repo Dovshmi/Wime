@@ -179,6 +179,7 @@ type App struct {
 	motion                          CatMotion
 	shopCategory                    int
 	shopPage                        int
+	arcadePage                      int
 	path                            string
 	tab                             int
 	hits                            []hit
@@ -279,12 +280,15 @@ func (a *App) draw(dc uintptr) {
 	oval(dc, 30, 16, 5, 8, mint)
 	rounded(dc, 24, 26, 5, 3, 3, mint)
 	label(dc, 52, 3, 186, 24, "Bagir", "head", ink, 0)
-	label(dc, 53, 26, 188, 14, "WIME  /  v0.6", "tiny", muted, 0)
+	label(dc, 53, 26, 188, 14, "v0.7 / "+a.pet.GameMode()+" / "+a.pet.CareerRank(), "tiny", muted, 0)
+	a.hits = append(a.hits, hit{12, 7, 228, 32, func() { a.setTab(5) }})
 
 	card(dc, 250, 6, 98, 34)
 	pixelIcon(dc, "coin", 259, 15, 2, gold)
 	label(dc, 278, 6, 64, 34, fmt.Sprintf("%d", a.pet.Coins), "bold", gold, 2)
-	if a.tab == 4 {
+	if a.tab == 5 {
+		a.careerScene(dc)
+	} else if a.tab == 4 {
 		a.evolutionScene(dc)
 	} else if a.tab == 2 {
 		a.shopScene(dc)
@@ -335,6 +339,8 @@ func (a *App) draw(dc uintptr) {
 		a.logPanel(dc)
 	case 4:
 		a.levelPanel(dc)
+	case 5:
+		a.careerPanel(dc)
 	}
 	a.prompt(dc)
 	if a.saveErr || a.loadErr {
@@ -363,7 +369,7 @@ func (a *App) finishGame() {
 	q := a.game
 	a.game = nil
 	a.input = ""
-	if q.kind == "typing" || q.kind == "subnet" || isCCNA(q.kind) {
+	if isTyping(q.kind) || q.kind == "subnet" || isCCNA(q.kind) {
 		a.tab = 0
 		if q.feedback != "" {
 			a.addLine(q.feedback)
@@ -478,18 +484,18 @@ func wndProc(hwnd uintptr, m uint32, wp, lp uintptr) uintptr {
 				a.gameHit(max(0, min(4, a.game.pos+d)))
 			}
 		case 9:
-			if a.game != nil && a.game.kind == "typing" {
+			if a.game != nil && isTyping(a.game.kind) {
 				break
 			}
 			if c := completion(a.input); c != "" {
 				a.input = c
 			}
 		case 38:
-			if a.game == nil || a.game.kind != "typing" {
+			if a.game == nil || !isTyping(a.game.kind) {
 				a.historyMove(-1)
 			}
 		case 40:
-			if a.game == nil || a.game.kind != "typing" {
+			if a.game == nil || !isTyping(a.game.kind) {
 				a.historyMove(1)
 			}
 		case 27:
@@ -502,7 +508,7 @@ func wndProc(hwnd uintptr, m uint32, wp, lp uintptr) uintptr {
 			}
 		case 86:
 			if v, _, _ := u("GetKeyState").Call(17); v&0x8000 != 0 {
-				if a.game == nil || a.game.kind != "typing" {
+				if a.game == nil || !isTyping(a.game.kind) {
 					a.paste()
 				}
 			}
@@ -520,7 +526,7 @@ func wndProc(hwnd uintptr, m uint32, wp, lp uintptr) uintptr {
 		case 9, 22, 27:
 		default:
 			if wp >= 32 && wp <= 126 {
-				if a.game != nil && a.game.kind != "typing" && a.tab == 1 && a.input == "" && wp >= 49 && wp <= 57 {
+				if a.game != nil && !isTyping(a.game.kind) && a.tab == 1 && a.input == "" && wp >= 49 && wp <= 57 {
 					a.gameHit(int(wp - 49))
 				} else if len(a.input) < 64 {
 					a.input += string(rune(wp))
@@ -596,7 +602,7 @@ func main() {
 	style := uintptr(0x00CA0000)
 	r := rect{0, 0, W, H}
 	adjust.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0)
-	title := wide("Wime | Bagir Network Lab v0.6")
+	title := wide("Wime | Bagir Network Lab v0.7")
 	hw, _, _ := create.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), style, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), 0, 0, inst, 0)
 	if hw == 0 {
 		return

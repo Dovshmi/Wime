@@ -118,7 +118,7 @@ func (a *App) submit() {
 	if raw == "" {
 		return
 	}
-	if a.game != nil && a.game.kind == "typing" {
+	if a.game != nil && isTyping(a.game.kind) {
 		n := time.Now()
 		if normalize(raw) == "stop" {
 			a.game = nil
@@ -147,6 +147,22 @@ func (a *App) submit() {
 	c := parseCommand(raw)
 	a.wifiView = false
 	switch c.Kind {
+	case "mode":
+		a.setTab(0)
+		a.say(a.pet.SetMode(c.Arg), "")
+		a.save()
+	case "career", "achievements", "inventory":
+		a.setTab(0)
+		if c.Kind != "inventory" {
+			a.setTab(5)
+		}
+		rows := a.pet.CareerReport()
+		if c.Kind == "inventory" {
+			rows = a.pet.Inventory()
+		}
+		for _, line := range rows {
+			a.addLine(line)
+		}
 	case "network":
 		a.setTab(0)
 		if c.Arg == "show wifi" || c.Arg == "wifi scan" || c.Arg == "wifi inspect" || c.Arg == "wifi status" {
@@ -300,7 +316,7 @@ func (a *App) expandedConsole(dc uintptr) {
 func (a *App) shell(dc uintptr) {
 	card(dc, 12, 380, 336, 94)
 	if a.help {
-		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / shutdown -h now / boot", "play subnet / play typing / shop / mission", "wifi scan / wifi set 1|6|11 / wifi auto"}
+		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / shutdown -h now / boot", "play exam / shop / inventory / career", "mode work|noc|relaxed|hardcore"}
 		for i, s := range rows {
 			label(dc, 20, 384+i*17, 320, 17, s, "mono", ink, 0)
 		}
@@ -319,7 +335,7 @@ func (a *App) prompt(dc uintptr) {
 	rounded(dc, 12, 482, 336, 31, 10, 0x518b79)
 	rounded(dc, 13, 483, 334, 29, 9, 0x111d2a)
 	prompt := a.pet.Prompt()
-	if a.game != nil && a.game.kind == "typing" {
+	if a.game != nil && isTyping(a.game.kind) {
 		prompt = ">"
 	}
 	pw := min(112, len(prompt)*7+10)
@@ -334,7 +350,7 @@ func (a *App) prompt(dc uintptr) {
 	}
 	label(dc, 20+pw, 482, 320-pw, 31, visible, "mono", ink, 0)
 	s := "TAB complete  |  UP/DOWN history  |  ENTER run"
-	if a.game != nil && a.game.kind == "typing" {
+	if a.game != nil && isTyping(a.game.kind) {
 		s = "CLI SPRINT | ENTER submit | ESC cancel"
 	} else if c := completion(a.input); c != "" {
 		s = "TAB  >  " + c
@@ -391,5 +407,5 @@ func (a *App) levelPanel(dc uintptr) {
 	} else {
 		label(dc, 20, 405, 320, 19, "MAX LEVEL / CORE ONLINE", "mono", mint, 0)
 	}
-	label(dc, 20, 451, 320, 17, "Automatic evolution | play to earn XP", "tiny", muted, 0)
+	a.button(dc, 20, 448, 320, 22, "CAREER / GAME MODES", "", mint, true, func() { a.setTab(5) })
 }

@@ -47,7 +47,7 @@ func (a *App) scene(dc uintptr) {
 	if p.Incident != nil {
 		fault = p.Incident.Kind
 	}
-	on := !p.Sleeping && fault != "power"
+	on := !p.Sleeping && fault != "power" && fault != "psufault"
 	// Back wall: a tall rack, patch panel, monitor and animated cooling unit.
 	rounded(dc, 23, 88, 53, 139, 10, accent)
 	rounded(dc, 25, 90, 49, 135, 8, 0x101923)
@@ -182,7 +182,7 @@ func (a *App) scene(dc uintptr) {
 		fill(dc, pt.X-3, pt.Y-1, 6, 2, c)
 	}
 	if part, ok := p.Hardware(); ok {
-		if part.ID != "sfp" {
+		if part.ID != "sfp" && part.ID != "fiberbreak" && part.ID != "opticfault" {
 			a.drawFiber(dc, ms, false, on)
 		}
 		a.drawHardware(dc, ms, part)
@@ -275,7 +275,7 @@ func (a *App) scene(dc uintptr) {
 				status = "DRAG " + part.Name + " > " + part.Socket
 			}
 		} else if !p.Sleeping && ms%18000 > 15000 {
-			status = []string{"Checking uplink...", "Scanning the network...", "All links stable."}[int(ms/18000)%3]
+			status = p.Dialogue(ms)
 		}
 	}
 	rounded(dc, 18, 255, 324, 23, 10, 0x101a26)

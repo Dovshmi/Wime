@@ -30,7 +30,7 @@ func parseCommand(s string) Command {
 	case "diagnose", "show faults", "show wifi", "ping 8.8.8.8", "show interfaces", "renew wan", "reseat sfp", "show power", "restore power", "scan", "show security", "quarantine", "lockout":
 		return Command{"network", normalize(s)}
 	}
-	if isLabCommand(normalize(s)) {
+	if isLabCommand(normalize(s)) || advancedCommand(normalize(s)) {
 		return Command{"network", canonicalLab(s)}
 	}
 	if k == "channel" || k == "wifi" || normalize(s) == "reseat antenna" {
@@ -83,17 +83,26 @@ func parseCommand(s string) Command {
 		if arg == "" {
 			return Command{k, ""}
 		}
+	case "mode":
+		return Command{"mode", arg}
+	case "career", "inventory", "achievements":
+		if arg == "" {
+			return Command{k, ""}
+		}
 	case "play", "game":
 		if alias, ok := map[string]string{"packets": "catch", "sequence": "memory", "route": "hunt", "firewall": "dodge"}[arg]; ok {
 			return Command{"play", alias}
 		}
-		if isCCNA(arg) || arg == "" || arg == "catch" || arg == "memory" || arg == "hunt" || arg == "dodge" || arg == "subnet" || arg == "typing" {
+		if arg == "exam" || isCCNA(arg) || arg == "" || arg == "catch" || arg == "memory" || arg == "hunt" || arg == "dodge" || arg == "subnet" || arg == "typing" {
 			return Command{"play", arg}
 		}
 		if arg == "star" {
 			return Command{"play", "catch"}
 		}
 	case "buy", "equip":
+		if _, ok := supplyFor(arg); ok {
+			return Command{"equip", arg}
+		}
 		if alias, ok := map[string]string{"patch": "shelf", "cables": "tunnel", "ups": "lamp", "red": "scarf", "gold": "crown"}[arg]; ok {
 			arg = alias
 		}

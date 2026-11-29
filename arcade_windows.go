@@ -14,11 +14,15 @@ func (a *App) arcadeHub(dc uintptr) {
 	card(dc, 12, 48, 336, 294)
 	label(dc, 22, 53, 315, 27, "Arcade", "head", ink, 0)
 	label(dc, 22, 80, 315, 17, "Earn coins and XP. Beat your best scores.", "small", muted, 0)
-	for i, it := range []struct {
+	games := []struct {
 		kind, name, icon string
 		best             int
 		c                uint32
-	}{{"switching", "Switching Lab", "port", a.pet.ccnaBest("switching"), gold}, {"services", "IP Services", "packet", a.pet.ccnaBest("services"), purple}, {"routing", "Routing Lab", "signal", a.pet.ccnaBest("routing"), mint}, {"security", "Security Lab", "shield", a.pet.ccnaBest("security"), pink}, {"subnet", "Subnet Lab", "signal", a.pet.SubnetBest, 0x80c9f4}, {"typing", "CLI Sprint", "terminal", a.pet.TypingBest, mint}} {
+	}{{"switching", "Switching Lab", "port", a.pet.ccnaBest("switching"), gold}, {"services", "IP Services", "packet", a.pet.ccnaBest("services"), purple}, {"routing", "Routing Lab", "signal", a.pet.ccnaBest("routing"), mint}, {"security", "Security Lab", "shield", a.pet.ccnaBest("security"), pink}, {"subnet", "Subnet Lab", "signal", a.pet.SubnetBest, 0x80c9f4}, {"typing", "CLI Sprint", "terminal", a.pet.TypingBest, mint}, {"packet", "Packet Journey", "packet", a.pet.ccnaBest("packet"), mint}, {"acl", "Firewall Defender", "shield", a.pet.ccnaBest("acl"), pink}, {"cable", "Cable Master", "port", a.pet.ccnaBest("cable"), gold}, {"vlan", "VLAN Builder", "signal", a.pet.ccnaBest("vlan"), purple}, {"exam", "CLI Exam", "terminal", a.pet.ccnaBest("exam"), mint}}
+	pages := (len(games) + 5) / 6
+	a.arcadePage = min(max(a.arcadePage, 0), pages-1)
+	a.button(dc, 270, 53, 65, 23, fmt.Sprintf("%d/%d >", a.arcadePage+1, pages), "", mint, true, func() { a.arcadePage = (a.arcadePage + 1) % pages })
+	for i, it := range games[a.arcadePage*6 : min(len(games), a.arcadePage*6+6)] {
 		x, y := 20+i%2*164, 103+i/2*77
 		item := it
 		rounded(dc, x, y, 156, 70, 12, 0x243548)
@@ -34,7 +38,7 @@ func (a *App) arcade(dc uintptr) {
 	if q == nil {
 		card(dc, 12, 380, 336, 94)
 		label(dc, 22, 388, 312, 23, "Choose your challenge", "bold", ink, 0)
-		label(dc, 22, 415, 312, 18, "6 networking games | personal bests | rewards", "small", muted, 0)
+		label(dc, 22, 415, 312, 18, "11 networking games | bests | rewards", "small", muted, 0)
 		label(dc, 22, 439, 312, 19, "Use the tiles above or type play subnet", "tiny", mint, 0)
 		return
 	}
@@ -53,15 +57,18 @@ func (a *App) arcade(dc uintptr) {
 		a.button(dc, 266, 444, 73, 24, "STOP", "", pink, true, func() { a.game = nil; a.say("Game cancelled.", "") })
 		return
 	}
-	if q.kind == "subnet" || q.kind == "typing" {
+	if q.kind == "subnet" || isTyping(q.kind) {
 		name, desc := "SUBNET LAB", "Choose 1-4 or click an answer."
-		if q.kind == "typing" {
+		if isTyping(q.kind) {
 			name, desc = "CLI SPRINT", "Type the command exactly, then Enter."
+			if q.kind == "exam" {
+				name, desc = "CLI EXAM", "Recall the command. Type skip for answer."
+			}
 		}
 		label(dc, 21, 382, 318, 20, name, "bold", mint, 0)
 		label(dc, 21, 402, 318, 18, desc, "small", ink, 0)
 		label(dc, 21, 422, 318, 18, q.feedback, "mono", gold, 0)
-		if q.kind == "typing" {
+		if isTyping(q.kind) {
 			label(dc, 21, 443, 240, 20, fmt.Sprintf("Errors/skips: %d | type skip", q.mistakes), "tiny", muted, 0)
 		} else {
 			label(dc, 21, 443, 240, 20, "3 lives | 60 seconds | streak bonus", "tiny", muted, 0)
@@ -97,7 +104,7 @@ func (a *App) gameScene(dc uintptr) {
 	rounded(dc, 17, 67, 326, h-10, 10, 0x14192b)
 	sec := max(0, int(q.deadline.Sub(n).Seconds())+1)
 	label(dc, 23, 69, 170, 18, fmt.Sprintf("SCORE %03d  /  %02ds", q.score, sec), "mono", ink, 0)
-	if q.kind == "typing" {
+	if isTyping(q.kind) {
 		label(dc, 214, 69, 115, 18, fmt.Sprintf("ERRORS %d", q.mistakes), "mono", pink, 2)
 	} else {
 		for i := 0; i < 3; i++ {
@@ -126,13 +133,17 @@ func (a *App) gameScene(dc uintptr) {
 		}
 		return
 	}
-	if q.kind == "typing" {
+	if isTyping(q.kind) {
 		pixelIcon(dc, "terminal", 24, 98, 3, mint)
 		label(dc, 53, 95, 280, 24, q.cli.Vendor, "bold", purple, 0)
 		label(dc, 23, 123, 310, 19, q.cli.Task, "small", ink, 0)
 		fill(dc, 22, 148, 316, 36, 0x20283b)
 		frame(dc, 22, 148, 316, 36, edge)
-		label(dc, 29, 148, 302, 36, q.cli.Text, "mono", mint, 0)
+		if q.kind == "exam" {
+			label(dc, 29, 148, 302, 36, "Recall the command from memory.", "small", gold, 0)
+		} else {
+			label(dc, 29, 148, 302, 36, q.cli.Text, "mono", mint, 0)
+		}
 		label(dc, 23, 187, 310, 20, fmt.Sprintf("COMMAND %02d  |  STREAK x%d", q.trainingRound+1, q.combo), "mono", gold, 0)
 		label(dc, 23, 207, 310, 17, "Use the command prompt below.", "tiny", muted, 0)
 		return
@@ -257,6 +268,12 @@ func (a *App) ccnaScene(dc uintptr, q *Game) {
 	for i, v := range q.ccna.Choices {
 		x := 22
 		y := 162 + i*27
+		w, h := 316, 25
+		if q.kind == "packet" || q.kind == "cable" || q.kind == "vlan" || q.kind == "acl" {
+			x = 22 + i%2*160
+			y = 162 + i/2*52
+			w, h = 156, 47
+		}
 		ii := i
 		c := uint32(0x243548)
 		tc := ink
@@ -269,10 +286,19 @@ func (a *App) ccnaScene(dc uintptr, q *Game) {
 				tc = pink
 			}
 		}
-		rounded(dc, x, y, 316, 25, 6, c)
-		label(dc, x+9, y, 302, 25, fmt.Sprintf("%d. %s", i+1, v), "small", tc, 0)
+		rounded(dc, x, y, w, h, 6, c)
+		if w < 316 {
+			pixelIcon(dc, "port", x+8, y+6, 1, tc)
+			for j, l := range wrapConsole(v, 20) {
+				if j < 2 {
+					label(dc, x+7, y+17+j*13, w-14, 13, l, "tiny", tc, 0)
+				}
+			}
+		} else {
+			label(dc, x+9, y, 302, 25, fmt.Sprintf("%d. %s", i+1, v), "small", tc, 0)
+		}
 		if q.ccnaAnswer < 0 {
-			a.hits = append(a.hits, hit{x, y, 316, 25, func() { a.gameHit(ii) }})
+			a.hits = append(a.hits, hit{x, y, w, h, func() { a.gameHit(ii) }})
 		}
 	}
 }

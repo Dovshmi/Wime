@@ -1,3 +1,11 @@
+# Wime v0.7 — NOC Career
+
+- Eight player career ranks, six achievements, a career screen, four gameplay modes and saved spare inventory.
+- Four configuration incidents (NAT, VLAN trunk, DHCP relay, OSPF) and five additional physical repairs. 27 random incident types plus optional maintenance.
+- Eight functional upgrades and five consumables; 52 catalog entries, rank-gated equipment and a Spares category.
+- Five arcade challenges, 11 total. Decision tiles for packet forwarding, ACLs, cables and VLANs; command-recall CLI Exam. New idle dialogue.
+- Existing save format, 13 device stages and compact 360 x 540 lab retained. All operations are simulated. Windows GUI requires live testing.
+
 # Wime v0.6 — Hardware Workshop
 
 - Simulated `shutdown -h now` / `boot`, fast shutdown power recovery and passive health regeneration with healthy stats.

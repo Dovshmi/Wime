@@ -12,9 +12,13 @@ func TestMarketAndUpgrades(t *testing.T) {
 	n := time.Now()
 	p := NewPet(n)
 	p.Coins = 3000
+	p.Resolved = 250
 	for _, it := range Items {
 		if shopDetails[it.ID].Category == "" {
 			t.Fatal(it.ID)
+		}
+		if it.Kind == "supply" {
+			continue
 		}
 		before := p.Coins
 		p.Equip(it.ID)

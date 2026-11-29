@@ -30,13 +30,13 @@ func (a *App) shopScene(dc uintptr) {
 	card(dc, 12, 48, 336, 294)
 	label(dc, 20, 51, 318, 25, "Lab market", "head", ink, 0)
 	for i, cat := range shopCategories {
-		x := 18 + i*82
+		x := 18 + i*65
 		idx := i
 		c := muted
 		if i == a.shopCategory {
 			c = mint
 		}
-		a.button(dc, x, 78, 79, 25, cat, "", c, true, func() { a.shopCategory = idx; a.shopPage = 0 })
+		a.button(dc, x, 78, 63, 25, map[string]string{"Themes": "Themes", "Lab gear": "Gear", "Defense": "Defense", "Face & LEDs": "Faces", "Spares": "Spares"}[cat], "", c, true, func() { a.shopCategory = idx; a.shopPage = 0 })
 	}
 	var list []Item
 	for _, it := range Items {
@@ -52,6 +52,13 @@ func (a *App) shopScene(dc uintptr) {
 		d := shopDetails[id]
 		c := purple
 		status := fmt.Sprintf("%dc", it.Price)
+		if it.Kind == "supply" {
+			status = fmt.Sprintf("%dc x%d", it.Price, a.pet.Stock[id])
+		}
+		if a.pet.CareerIndex() < rankRequirements[id] && !a.pet.Owned[id] {
+			status = "LOCKED"
+			d.Description = "Rank: " + careerNames[rankRequirements[id]]
+		}
 		if a.pet.Owned[id] {
 			c = mint
 			status = "OWNED"
@@ -85,7 +92,7 @@ func (a *App) store(dc uintptr) {
 	label(dc, 20, 383, 320, 19, "BUILD YOUR OWN NETWORK LAB", "mono", gold, 0)
 	count := 0
 	for _, it := range Items {
-		if a.pet.Owned[it.ID] {
+		if a.pet.Owned[it.ID] || a.pet.Stock[it.ID] > 0 {
 			count++
 		}
 	}

@@ -8,6 +8,7 @@ import (
 
 // All incidents are fictional. No commands contact real systems.
 type Incident struct {
+	VLAN           int    `json:"vlan,omitempty"`
 	Part           string `json:"part,omitempty"`
 	Kind           string `json:"kind"`
 	Elapsed        int    `json:"elapsed"`
@@ -99,7 +100,7 @@ func (p *Pet) startIncident(kind string) string {
 	if !ok {
 		return ""
 	}
-	p.Incident = &Incident{Kind: kind, BlockedChannel: p.Channel, Gateway: fmt.Sprintf("192.168.%d.1", 10+rand.Intn(200))}
+	p.Incident = &Incident{Kind: kind, BlockedChannel: p.Channel, VLAN: 20 + rand.Intn(80), Gateway: fmt.Sprintf("192.168.%d.1", 10+rand.Intn(200))}
 	p.Incident.initRF(rand.New(rand.NewSource(rand.Int63())))
 	p.damageIncident(true)
 	msg := "ALERT: " + d.Name
@@ -131,10 +132,10 @@ func (p *Pet) damageIncident(initial bool) string {
 		if i.Kind == "army" {
 			p.Mood = clamp(p.Mood - 8)
 		}
-	case "ping", "admin", "dns", "routewrong", "dhcp":
+	case "ping", "admin", "dns", "routewrong", "dhcp", "natfault", "vlanfault", "relayfault", "ospffault", "fiberbreak", "opticfault":
 		p.Hunger = clamp(p.Hunger - 15)
 		p.Mood = clamp(p.Mood - 8)
-	case "fan":
+	case "fan", "dust":
 		p.Energy = clamp(p.Energy - 15)
 		if p.Owned["thermal"] {
 			dmg *= .5
@@ -156,8 +157,11 @@ func (p *Pet) damageIncident(initial bool) string {
 			dmg *= .5
 		}
 		p.Hunger = clamp(p.Hunger - loss)
-	case "power":
+	case "power", "psufault", "batteryfault":
 		loss := 22.0
+		if p.Owned["generator"] {
+			loss *= .5
+		}
 		if p.Owned["lamp"] {
 			loss = 8
 		}
@@ -185,6 +189,18 @@ func (p *Pet) damageIncident(initial bool) string {
 			p.Log(fmt.Sprintf("Intruder stole %d coins!", stolen))
 		}
 	}
+	if p.GameMode() == "hardcore" {
+		dmg *= 1.5
+	}
+	if p.GameMode() == "relaxed" {
+		dmg *= .5
+	}
+	if p.Owned["diagnostics"] {
+		dmg *= .9
+	}
+	if p.Owned["opticalmeter"] && (i.Kind == "sfp" || i.Kind == "fiberbreak" || i.Kind == "opticfault") {
+		dmg *= .5
+	}
 	if p.Owned["armor"] && dIsPhysical(i.Kind) {
 		dmg *= .75
 	}
@@ -197,7 +213,7 @@ func (p *Pet) damageIncident(initial bool) string {
 
 // Advance only from the live UI timer, never from offline Tick or LoadPet.
 func (p *Pet) AdvanceIncident(seconds int, rng *rand.Rand) string {
-	if seconds <= 0 || p.Sleeping {
+	if seconds <= 0 || p.Sleeping || p.GameMode() == "work" {
 		return ""
 	}
 	seconds = min(seconds, 5)
@@ -205,7 +221,14 @@ func (p *Pet) AdvanceIncident(seconds int, rng *rand.Rand) string {
 		i := p.Incident
 		before := i.Elapsed
 		i.Elapsed += seconds
-		if i.Elapsed/35 > before/35 {
+		interval := 35
+		if p.GameMode() == "relaxed" {
+			interval = 70
+		}
+		if p.GameMode() == "hardcore" {
+			interval = 25
+		}
+		if i.Elapsed/interval > before/interval {
 			return p.damageIncident(false)
 		}
 		return ""
@@ -213,6 +236,11 @@ func (p *Pet) AdvanceIncident(seconds int, rng *rand.Rand) string {
 	p.NextIncident -= seconds
 	if p.NextIncident > 0 {
 		return ""
+	}
+	if p.CareerIndex() >= 2 || p.GameMode() == "hardcore" {
+		if rng.Intn(4) == 0 {
+			return p.startIncident(advancedKinds[rng.Intn(len(advancedKinds))])
+		}
 	}
 	roll := rng.Intn(100)
 	for _, d := range Faults {
@@ -232,15 +260,25 @@ func (p *Pet) resolveIncident() string {
 	switch i.Kind {
 	case "wifi", "army", "appliance", "congestion", "antenna":
 		p.Mood = clamp(p.Mood + 30)
-	case "ping", "sfp", "admin", "dns", "routewrong", "dhcp", "ethernet", "module":
+	case "ping", "sfp", "admin", "dns", "routewrong", "dhcp", "ethernet", "module", "natfault", "vlanfault", "relayfault", "ospffault", "fiberbreak", "opticfault":
 		p.Hunger = clamp(p.Hunger + 25)
-	case "power", "fan":
+	case "power", "fan", "psufault", "batteryfault", "dust":
 		p.Energy = clamp(p.Energy + 35)
 	case "malware", "hacker", "ram":
 		p.Clean = clamp(p.Clean + 35)
 	}
 	p.Health = clamp(p.Health + 10)
 	coins, xp := 5, 12
+	if p.GameMode() == "hardcore" {
+		coins += 3
+		xp += 6
+	}
+	if p.Owned["toolbox"] && dIsPhysical(i.Kind) {
+		coins += 2
+	}
+	if replacementFor(i.Kind) != "" && p.Stock[replacementFor(i.Kind)] > 0 {
+		coins += 3
+	}
 	if i.Kind == "hacker" {
 		coins = 10
 		xp = 25
@@ -250,6 +288,15 @@ func (p *Pet) resolveIncident() string {
 	p.Resolved++
 	p.Incident = nil
 	p.NextIncident = 120 + rand.Intn(121)
+	if p.GameMode() == "relaxed" {
+		p.NextIncident *= 2
+	}
+	if p.GameMode() == "hardcore" {
+		p.NextIncident = p.NextIncident * 2 / 3
+	}
+	if p.Owned["watchdog"] {
+		p.NextIncident += 60
+	}
 	if p.Owned["stabilizer"] {
 		p.NextIncident += 45
 	}
@@ -272,6 +319,12 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 	}
 	if p.Sleeping && cmd != "show power" && cmd != "diagnose" && cmd != "show faults" && cmd != "ping 8.8.8.8" {
 		return result("Device shut down. Type boot.")
+	}
+	if p.Sleeping && cmd == "ping 8.8.8.8" {
+		return result("8.8.8.8: request timed out. Device shut down.")
+	}
+	if r, ok := p.AdvancedCommand(cmd); ok {
+		return r
 	}
 	if kind == "dhcp" {
 		if r, ok := p.DHCPCommand(cmd); ok {
@@ -306,7 +359,7 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 			}
 			return result("8.8.8.8: !!!!! | 0% loss", p.resolveIncident())
 		}
-		if p.Sleeping || kind == "ping" || kind == "routewrong" || kind == "admin" || kind == "sfp" || kind == "power" || kind == "ethernet" || kind == "module" {
+		if p.Sleeping || kind == "ping" || kind == "routewrong" || kind == "admin" || kind == "sfp" || kind == "power" || kind == "psufault" || kind == "fiberbreak" || kind == "opticfault" || kind == "ethernet" || kind == "module" {
 			return result("8.8.8.8: request timed out.", "5 probes sent, 0 received.")
 		}
 		return result("8.8.8.8: reply (simulated) | 0% loss")
@@ -322,7 +375,7 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		if kind == "module" {
 			return result("Expansion interface: unavailable | module loose")
 		}
-		if kind == "sfp" {
+		if kind == "sfp" || kind == "fiberbreak" || kind == "opticfault" {
 			return result("SFP: DOWN | LOS detected", "RX optical signal: absent")
 		}
 		if kind == "admin" && i.Step == 0 {
@@ -331,15 +384,15 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		if kind == "ping" || kind == "routewrong" {
 			return result("SFP: UP | WAN: UP", "Check IPv4 routing table.")
 		}
-		if kind == "power" || p.Sleeping {
+		if kind == "power" || kind == "psufault" || p.Sleeping {
 			return result("Interfaces unavailable: power offline.")
 		}
 		return result("SFP: UP | WAN: UP | LAN: UP")
 	case "show power":
-		if p.Sleeping && kind != "power" {
+		if p.Sleeping && kind != "power" && kind != "psufault" {
 			return result(fmt.Sprintf("Shutdown | charging | power %d%%", int(p.Energy)))
 		}
-		if kind == "power" {
+		if kind == "power" || kind == "psufault" {
 			return result("AC: DOWN | backup power active", "AC input: 0 V (simulated)")
 		}
 		return result("AC: OK | backup available")

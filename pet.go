@@ -10,6 +10,8 @@ import (
 )
 
 type Pet struct {
+	Mode         string          `json:"game_mode,omitempty"`
+	Stock        map[string]int  `json:"stock,omitempty"`
 	Expression   string          `json:"expression,omitempty"`
 	Mission      Mission         `json:"mission"`
 	Channel      int             `json:"channel"`
@@ -96,7 +98,7 @@ func (p *Pet) Tick(now time.Time) {
 		h := math.Min(hours, 0.25)
 		hours -= h
 		if p.Sleeping {
-			if p.Incident == nil || p.Incident.Kind != "power" {
+			if p.Incident == nil || (p.Incident.Kind != "power" && p.Incident.Kind != "psufault") {
 				rate := 1800.0 // +1% every 2 seconds; battery upgrades accelerate charging
 				if p.Owned["charger"] {
 					rate *= 1.5
@@ -108,12 +110,27 @@ func (p *Pet) Tick(now time.Time) {
 			}
 			continue
 		}
-		trafficRate := 3.5
+		factor := 1.0
+		switch p.GameMode() {
+		case "relaxed":
+			factor = .5
+		case "work":
+			factor = .15
+		case "hardcore":
+			factor = 1.5
+		}
+		trafficRate := 3.5 * factor
+		if p.Owned["dualwan"] {
+			trafficRate *= .75
+		}
 		if p.Owned["buffer"] {
 			trafficRate *= .75
 		}
 		p.Hunger = clamp(p.Hunger - trafficRate*h)
-		cacheRate := 2.5
+		cacheRate := 2.5 * factor
+		if p.Owned["backupcfg"] {
+			cacheRate *= .75
+		}
 		if p.Owned["scrubber"] {
 			cacheRate *= .75
 		}
@@ -121,7 +138,7 @@ func (p *Pet) Tick(now time.Time) {
 			cacheRate *= .75
 		}
 		p.Clean = clamp(p.Clean - cacheRate*h)
-		powerRate := 3.0
+		powerRate := 3.0 * factor
 		if p.Owned["cooling"] {
 			powerRate *= .75
 		}
@@ -129,7 +146,7 @@ func (p *Pet) Tick(now time.Time) {
 			powerRate *= .75
 		}
 		p.Energy = clamp(p.Energy - powerRate*h)
-		signalRate := 3.0
+		signalRate := 3.0 * factor
 		if p.Owned["filter"] {
 			signalRate *= .75
 		}
@@ -138,6 +155,9 @@ func (p *Pet) Tick(now time.Time) {
 			p.Health = math.Max(10, p.Health-5*h)
 		} else if p.Recovering() {
 			rate := 600.0 // one heart per minute
+			if p.Owned["telemetry"] {
+				rate *= 1.25
+			}
 			if p.Owned["healthmon"] {
 				rate *= 1.5
 			}
@@ -227,7 +247,7 @@ func (p *Pet) Act(action string, now time.Time) string {
 	return "Done."
 }
 func (p *Pet) CanPlay() bool {
-	return !p.Sleeping && (p.Incident == nil || (p.Incident.Kind != "hacker" && p.Incident.Kind != "power")) && p.Energy >= 15 && p.Hunger >= 15 && p.Health >= 20
+	return !p.Sleeping && (p.Incident == nil || (p.Incident.Kind != "hacker" && p.Incident.Kind != "power" && p.Incident.Kind != "psufault")) && p.Energy >= 15 && p.Hunger >= 15 && p.Health >= 20
 }
 func (p *Pet) Reward(game string, score int) string {
 	p.Energy = clamp(p.Energy - 12)
@@ -292,11 +312,17 @@ func (p *Pet) Equip(id string) string {
 	if p.Incident != nil && p.Incident.Kind == "hacker" {
 		return "Management hijacked. Run lockout."
 	}
+	if _, ok := supplyFor(id); ok {
+		return p.BuySupply(id)
+	}
 	for _, i := range Items {
 		if i.ID != id {
 			continue
 		}
 		if !p.Owned[id] {
+			if req := rankRequirements[id]; p.CareerIndex() < req {
+				return "Requires " + careerNames[req]
+			}
 			if p.Coins < i.Price {
 				return "Not enough coins."
 			}

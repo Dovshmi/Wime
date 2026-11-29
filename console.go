@@ -42,6 +42,15 @@ func (p *Pet) IncidentStage() string {
 	if p.Incident == nil {
 		return "All systems operational"
 	}
+	if d, ok := p.advancedFault(); ok {
+		if p.Incident.Step >= len(d.Steps) {
+			return "Verify the repair"
+		}
+		if p.Incident.Mode != "" {
+			return "Configure the device"
+		}
+		return "Inspect the symptoms"
+	}
 	if p.Incident.Step > 0 {
 		return "Verify the repair"
 	}
