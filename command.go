@@ -10,7 +10,7 @@ func init() {
 	for _, it := range Items {
 		commandList = append(commandList, "buy "+it.ID)
 	}
-	commandList = append(commandList, "mission", "claim", "lab", "face stock", "show ip dhcp pool", "show ip dhcp binding", "ip dhcp pool bagir", "renew client", "no ip route 0.0.0.0 0.0.0.0", "conf t", "int gi0/0", "exit", "wifi scan", "wifi status", "wifi inspect", "wifi set 1", "wifi set 6", "wifi set 11", "wifi auto", "wifi reset", "reseat antenna")
+	commandList = append(commandList, "play switching", "play routing", "play services", "play security", "mission", "claim", "lab", "face stock", "show ip dhcp pool", "show ip dhcp binding", "ip dhcp pool bagir", "renew client", "no ip route 0.0.0.0 0.0.0.0", "conf t", "int gi0/0", "exit", "wifi scan", "wifi status", "wifi inspect", "wifi set 1", "wifi set 6", "wifi set 11", "wifi auto", "wifi reset", "reseat antenna")
 }
 func normalize(s string) string {
 	return strings.Join(strings.Fields(strings.TrimPrefix(strings.TrimSpace(strings.ToLower(s)), "/")), " ")
@@ -83,7 +83,7 @@ func parseCommand(s string) Command {
 		if alias, ok := map[string]string{"packets": "catch", "sequence": "memory", "route": "hunt", "firewall": "dodge"}[arg]; ok {
 			return Command{"play", alias}
 		}
-		if arg == "" || arg == "catch" || arg == "memory" || arg == "hunt" || arg == "dodge" || arg == "subnet" || arg == "typing" {
+		if isCCNA(arg) || arg == "" || arg == "catch" || arg == "memory" || arg == "hunt" || arg == "dodge" || arg == "subnet" || arg == "typing" {
 			return Command{"play", arg}
 		}
 		if arg == "star" {

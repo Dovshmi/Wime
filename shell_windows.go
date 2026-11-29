@@ -140,10 +140,12 @@ func (a *App) submit() {
 		a.history = a.history[1:]
 	}
 	a.histIndex = len(a.history)
+	a.scroll = 0
 	a.addLine(a.pet.Prompt() + " " + raw)
 	a.anim = "thinking"
 	a.animUntil = time.Now().Add(500 * time.Millisecond)
 	c := parseCommand(raw)
+	a.wifiView = false
 	switch c.Kind {
 	case "network":
 		a.setTab(0)
@@ -152,7 +154,7 @@ func (a *App) submit() {
 			a.expanded = false
 		}
 		if c.Arg == "diagnose" || c.Arg == "show faults" || c.Arg == "show running-config" {
-			a.expanded = true
+			a.expanded = false
 			a.wifiView = false
 		}
 		before := a.pet.DeviceIndex()
@@ -304,29 +306,13 @@ func (a *App) shell(dc uintptr) {
 		}
 		return
 	}
+
 	if a.wifiView {
-		label(dc, 21, 384, 318, 16, "RF WORKSPACE / use CLI to switch", "tiny", muted, 0)
-		a.consoleRows(dc, 20, 402, 320, 4)
+		a.inlineWiFi(dc)
 		return
 	}
-	if a.expanded {
-		label(dc, 21, 384, 318, 16, "NETWORK WORKSPACE", "tiny", muted, 0)
-		a.button(dc, 20, 405, 101, 28, "Diagnose", "", mint, true, func() {
-			for _, s := range a.pet.NetworkCommand("diagnose") {
-				a.addLine(s)
-			}
-		})
-		a.button(dc, 129, 405, 101, 28, "Hint", "", purple, true, func() {
-			for _, s := range a.pet.NetworkCommand("hint") {
-				a.addLine(s)
-			}
-		})
-		a.button(dc, 238, 405, 101, 28, "Lab view", "", mint, true, func() { a.expanded = false; a.scroll = 0 })
-		label(dc, 21, 438, 318, 28, "Scroll console for history · type commands below", "tiny", muted, 0)
-		return
-	}
-	label(dc, 21, 382, 240, 16, "Console", "tiny", muted, 0)
-	a.button(dc, 264, 382, 75, 18, "Expand", "", mint, true, func() { a.expanded = true; a.wifiView = false; a.scroll = 0 })
+	label(dc, 21, 382, 240, 16, "Console · scroll for history", "tiny", muted, 0)
+	a.button(dc, 264, 382, 75, 18, "Latest", "", mint, true, func() { a.scroll = 0 })
 	a.consoleRows(dc, 20, 402, 320, 4)
 }
 func (a *App) prompt(dc uintptr) {

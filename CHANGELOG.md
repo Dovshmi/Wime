@@ -1,3 +1,12 @@
+# Wime v0.5 — Hands-on Network Academy
+
+- Persistent lab view during incident diagnosis and Wi-Fi scans; compact lower spectrum cards and scrollable CLI.
+- Animated draggable SFP cable with snap-to-socket repair, wrong-drop reset, moving link packets and one-time incident rewards. The old reseat command now instructs physical repair.
+- Clickable UPS restore during simulated power outages.
+- Replace four arcade games with Switching Lab, Routing Lab, IP Services and Security Lab: 40 scenario questions across four banks, randomized values/answers, topology context, explanation feedback, timer, lives and streaks.
+- Eight extra Cisco IOS commands in CLI Sprint (40 total); keep Subnet Lab and all previous evolution stages and save data.
+- Automated tests cover cable repair and no CLI bypass, duplicate reward protection, question validity, scoring, lives and saved high scores. Windows GUI remains cross-compiled, not interactively tested.
+
 # Wime v0.4 — Spectrum Lab
 
 - Friendly red expressions for anger, fear, panic, frustration, hurt and critical health; smoother gaze and mouth motion.

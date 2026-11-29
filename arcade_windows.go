@@ -18,7 +18,7 @@ func (a *App) arcadeHub(dc uintptr) {
 		kind, name, icon string
 		best             int
 		c                uint32
-	}{{"catch", "Packet Rush", "packet", a.pet.Best, gold}, {"memory", "Boot Sequence", "port", a.pet.MemoryBest, purple}, {"hunt", "Route Match", "signal", a.pet.HuntBest, mint}, {"dodge", "Firewall Dash", "shield", a.pet.DodgeBest, pink}, {"subnet", "Subnet Lab", "signal", a.pet.SubnetBest, 0x80c9f4}, {"typing", "CLI Sprint", "terminal", a.pet.TypingBest, mint}} {
+	}{{"switching", "Switching Lab", "port", a.pet.ccnaBest("switching"), gold}, {"services", "IP Services", "packet", a.pet.ccnaBest("services"), purple}, {"routing", "Routing Lab", "signal", a.pet.ccnaBest("routing"), mint}, {"security", "Security Lab", "shield", a.pet.ccnaBest("security"), pink}, {"subnet", "Subnet Lab", "signal", a.pet.SubnetBest, 0x80c9f4}, {"typing", "CLI Sprint", "terminal", a.pet.TypingBest, mint}} {
 		x, y := 20+i%2*164, 103+i/2*77
 		item := it
 		rounded(dc, x, y, 156, 70, 12, 0x243548)
@@ -34,12 +34,25 @@ func (a *App) arcade(dc uintptr) {
 	if q == nil {
 		card(dc, 12, 380, 336, 94)
 		label(dc, 22, 388, 312, 23, "Choose your challenge", "bold", ink, 0)
-		label(dc, 22, 415, 312, 18, "Six games • Personal bests • Rewards", "small", muted, 0)
+		label(dc, 22, 415, 312, 18, "6 networking games | personal bests | rewards", "small", muted, 0)
 		label(dc, 22, 439, 312, 19, "Use the tiles above or type play subnet", "tiny", mint, 0)
 		return
 	}
 
 	card(dc, 12, 378, 336, 96)
+	if isCCNA(q.kind) {
+		label(dc, 21, 382, 318, 20, ccnaName(q.kind), "bold", mint, 0)
+		for i, l := range wrapConsole(q.feedback, 48) {
+			if i < 3 {
+				label(dc, 21, 405+i*15, 315, 15, l, "small", ink, 0)
+			}
+		}
+		if q.feedback == "" {
+			label(dc, 21, 405, 315, 20, "Choose 1-4. Explanations follow each answer.", "small", muted, 0)
+		}
+		a.button(dc, 266, 444, 73, 24, "STOP", "", pink, true, func() { a.game = nil; a.say("Game cancelled.", "") })
+		return
+	}
 	if q.kind == "subnet" || q.kind == "typing" {
 		name, desc := "SUBNET LAB", "Choose 1-4 or click an answer."
 		if q.kind == "typing" {
@@ -76,8 +89,12 @@ func (a *App) arcade(dc uintptr) {
 func (a *App) gameScene(dc uintptr) {
 	q := a.game
 	n := time.Now()
-	card(dc, 12, 62, 336, 170)
-	fill(dc, 17, 67, 326, 160, 0x14192b)
+	h := 170
+	if isCCNA(q.kind) {
+		h = 221
+	}
+	card(dc, 12, 62, 336, h)
+	rounded(dc, 17, 67, 326, h-10, 10, 0x14192b)
 	sec := max(0, int(q.deadline.Sub(n).Seconds())+1)
 	label(dc, 23, 69, 170, 18, fmt.Sprintf("SCORE %03d  /  %02ds", q.score, sec), "mono", ink, 0)
 	if q.kind == "typing" {
@@ -90,6 +107,10 @@ func (a *App) gameScene(dc uintptr) {
 			}
 			pixelIcon(dc, "heart", 276+i*20, 72, 2, c)
 		}
+	}
+	if isCCNA(q.kind) {
+		a.ccnaScene(dc, q)
+		return
 	}
 	if q.kind == "subnet" {
 		label(dc, 23, 88, 310, 20, fmt.Sprintf("%s/%d", q.subnet.IP, q.subnet.Prefix), "bold", mint, 0)
@@ -220,5 +241,38 @@ func (a *App) dodgeScene(dc uintptr, q *Game, n time.Time) {
 		frame(dc, x, 110, 58, 111, c)
 		label(dc, x+3, 112, 15, 15, fmt.Sprint(i+1), "tiny", muted, 0)
 		a.hits = append(a.hits, hit{x, 110, 58, 111, func() { a.gameHit(ii) }})
+	}
+}
+
+func (a *App) ccnaScene(dc uintptr, q *Game) {
+	label(dc, 23, 87, 310, 17, q.ccnaProgress()+" | "+ccnaName(q.kind), "tiny", mint, 0)
+	rounded(dc, 22, 105, 316, 24, 6, 0x243548)
+	pixelIcon(dc, "port", 27, 112, 1, purple)
+	label(dc, 40, 105, 292, 24, q.ccna.Diagram, "tiny", gold, 1)
+	for i, l := range wrapConsole(q.ccna.Prompt, 48) {
+		if i < 2 {
+			label(dc, 23, 130+i*15, 310, 15, l, "small", ink, 0)
+		}
+	}
+	for i, v := range q.ccna.Choices {
+		x := 22
+		y := 162 + i*27
+		ii := i
+		c := uint32(0x243548)
+		tc := ink
+		if q.ccnaAnswer >= 0 {
+			if i == q.ccna.Correct {
+				c = 0x285349
+				tc = mint
+			} else if i == q.ccnaAnswer {
+				c = 0x553144
+				tc = pink
+			}
+		}
+		rounded(dc, x, y, 316, 25, 6, c)
+		label(dc, x+9, y, 302, 25, fmt.Sprintf("%d. %s", i+1, v), "small", tc, 0)
+		if q.ccnaAnswer < 0 {
+			a.hits = append(a.hits, hit{x, y, 316, 25, func() { a.gameHit(ii) }})
+		}
 	}
 }

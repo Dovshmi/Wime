@@ -20,10 +20,17 @@ type Game struct {
 	cliOrder                                           []int
 	trainingRound, mistakes                            int
 	feedback                                           string
+	ccna                                               CCNAQuestion
+	ccnaOrder                                          []int
+	ccnaAnswer                                         int
 }
 
 func NewGame(kind string, n time.Time) *Game {
 	q := &Game{kind: kind, start: n, deadline: n.Add(30 * time.Second), next: n.Add(1400 * time.Millisecond), level: 1, lives: 3, lastHit: -1, target: rand.Intn(9), pos: 2, hazard: -1, reward: -1}
+	if isCCNA(kind) {
+		q.ccnaInit(n)
+		return q
+	}
 	switch kind {
 	case "subnet", "typing":
 		q.trainingInit(n)
@@ -53,9 +60,15 @@ func (q *Game) wave(n time.Time) {
 	q.resolved = false
 	q.next = n.Add(time.Duration(max(850, 1250-(q.level-1)*100)) * time.Millisecond)
 }
-func (q *Game) done(n time.Time) bool { return q.lives <= 0 || !n.Before(q.deadline) || q.level > 8 }
+func (q *Game) done(n time.Time) bool {
+	return (q.lives <= 0 && (!isCCNA(q.kind) || !n.Before(q.next))) || !n.Before(q.deadline) || q.level > 8
+}
 func (q *Game) Tick(n time.Time) {
 	if q.done(n) {
+		return
+	}
+	if isCCNA(q.kind) {
+		q.ccnaNext(n)
 		return
 	}
 	switch q.kind {
@@ -93,6 +106,10 @@ func (q *Game) Hit(i int, n time.Time) {
 	}
 	q.Tick(n)
 	if q.done(n) {
+		return
+	}
+	if isCCNA(q.kind) {
+		q.ccnaHit(i, n)
 		return
 	}
 	switch q.kind {

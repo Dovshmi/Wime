@@ -28,7 +28,7 @@ type FaultDef struct {
 var Faults = []FaultDef{
 	{"wifi", "WI-FI INTERFERENCE", "Wi-Fi retries rising.", "wifi scan; wifi set 1/6/11", "channel", 13},
 	{"ping", "WAN UNREACHABLE", "8.8.8.8: request timed out.", "show ip route", "config-route", 15},
-	{"sfp", "SFP DISCONNECTED", "Optical link down / LOS.", "show interfaces; reseat sfp", "reseat sfp", 12},
+	{"sfp", "SFP DISCONNECTED", "Optical link down / LOS.", "show interfaces; drag the optical plug to SFP port", "reseat sfp", 12},
 	{"power", "POWER OUTAGE", "Mains power lost. Battery running.", "show power; restore power", "restore power", 10},
 	{"army", "LOCAL RF INTERFERENCE", "Simulated military RF noise nearby.", "wifi scan; wifi set 1/6/11", "channel", 6},
 	{"malware", "MALWARE DETECTED", "CPU busy; cache overloaded.", "scan; quarantine", "quarantine", 5},
@@ -266,6 +266,11 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 			return result("8.8.8.8: request timed out.", "5 probes sent, 0 received.")
 		}
 		return result("8.8.8.8: reply (simulated) | 0% loss")
+	case "reseat sfp":
+		if kind == "sfp" {
+			return result("Physical repair required.", "Drag the loose fiber plug into the lit SFP socket in Home.")
+		}
+		return result("No disconnected optical link.")
 	case "show interfaces":
 		if kind == "sfp" {
 			return result("SFP: DOWN | LOS detected", "RX optical signal: absent")

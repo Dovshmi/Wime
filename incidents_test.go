@@ -38,6 +38,8 @@ func TestAllIncidents(t *testing.T) {
 			}
 			if d.Kind == "ping" || d.Kind == "admin" || d.Kind == "dns" || d.Kind == "routewrong" || d.Kind == "dhcp" {
 				solveLab(&p, d.Kind)
+			} else if d.Kind == "sfp" {
+				p.ConnectSFP()
 			} else {
 				p.NetworkCommand(fix)
 			}
@@ -122,6 +124,8 @@ func TestNetworkDiagnostics(t *testing.T) {
 		d, _ := faultDef(kind)
 		if kind == "ping" {
 			solveLab(&p, kind)
+		} else if kind == "sfp" {
+			p.ConnectSFP()
 		} else {
 			p.NetworkCommand(d.Fix)
 		}

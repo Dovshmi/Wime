@@ -173,32 +173,36 @@ type hit struct {
 	fn         func()
 }
 type App struct {
-	incidentClock time.Time
-	incidentRNG   *rand.Rand
-	pet           Pet
-	motion        CatMotion
-	shopCategory  int
-	shopPage      int
-	path          string
-	tab           int
-	hits          []hit
-	status        string
-	statusUntil   time.Time
-	anim          string
-	animUntil     time.Time
-	game          *Game
-	saveErr       bool
-	lastSave      time.Time
-	hwnd          uintptr
-	loadErr       bool
-	input         string
-	history       []string
-	histIndex     int
-	lines         []string
-	help          bool
-	expanded      bool
-	wifiView      bool
-	scroll        int
+	incidentClock                   time.Time
+	incidentRNG                     *rand.Rand
+	pet                             Pet
+	motion                          CatMotion
+	shopCategory                    int
+	shopPage                        int
+	path                            string
+	tab                             int
+	hits                            []hit
+	status                          string
+	statusUntil                     time.Time
+	anim                            string
+	animUntil                       time.Time
+	game                            *Game
+	saveErr                         bool
+	lastSave                        time.Time
+	hwnd                            uintptr
+	loadErr                         bool
+	input                           string
+	history                         []string
+	histIndex                       int
+	lines                           []string
+	help                            bool
+	expanded                        bool
+	wifiView                        bool
+	scroll                          int
+	cableDrag                       bool
+	cableEnd, cablePort, cableLoose cablePoint
+	cableVisible                    bool
+	cableFlash                      time.Time
 }
 
 var a App
@@ -268,13 +272,14 @@ func (a *App) button(dc uintptr, x, y, w, h int, s, sub string, accent uint32, e
 }
 func (a *App) draw(dc uintptr) {
 	a.hits = nil
+	a.cableVisible = false
 	fill(dc, 0, 0, W, H, bg)
 	rounded(dc, 12, 7, 32, 32, 10, 0x284b4b)
 	oval(dc, 18, 16, 5, 8, mint)
 	oval(dc, 30, 16, 5, 8, mint)
 	rounded(dc, 24, 26, 5, 3, 3, mint)
 	label(dc, 52, 3, 186, 24, "Bagir", "head", ink, 0)
-	label(dc, 53, 26, 188, 14, "WIME  /  v0.4", "tiny", muted, 0)
+	label(dc, 53, 26, 188, 14, "WIME  /  v0.5", "tiny", muted, 0)
 
 	card(dc, 250, 6, 98, 34)
 	pixelIcon(dc, "coin", 259, 15, 2, gold)
@@ -285,15 +290,12 @@ func (a *App) draw(dc uintptr) {
 		a.shopScene(dc)
 	} else if a.tab == 1 && a.game == nil {
 		a.arcadeHub(dc)
-	} else if a.tab == 0 && a.wifiView {
-		a.wifiScene(dc)
-		a.stats(dc)
-	} else if a.tab == 0 && a.expanded {
-		a.expandedConsole(dc)
 	} else {
 		if a.game != nil && a.tab == 1 {
 			a.gameScene(dc)
-			a.missionStrip(dc, 239)
+			if !isCCNA(a.game.kind) {
+				a.missionStrip(dc, 239)
+			}
 		} else {
 			a.scene(dc)
 		}
@@ -350,6 +352,7 @@ func (a *App) startGame(kind string) {
 	}
 	a.tab = 1
 	a.input = ""
+	kind = modernGame(kind)
 	a.game = NewGame(kind, time.Now())
 	a.addLine("Arcade: " + kind)
 }
@@ -360,7 +363,7 @@ func (a *App) finishGame() {
 	q := a.game
 	a.game = nil
 	a.input = ""
-	if q.kind == "typing" || q.kind == "subnet" {
+	if q.kind == "typing" || q.kind == "subnet" || isCCNA(q.kind) {
 		a.tab = 0
 		if q.feedback != "" {
 			a.addLine(q.feedback)
@@ -439,9 +442,30 @@ func wndProc(hwnd uintptr, m uint32, wp, lp uintptr) uintptr {
 		if r.R > 0 && r.B > 0 {
 			x := int(int16(lp&0xffff)) * W / int(r.R)
 			y := int(int16((lp>>16)&0xffff)) * H / int(r.B)
-			a.click(x, y)
+			if a.beginCableDrag(x, y) {
+				u("SetCapture").Call(hwnd)
+			} else {
+				a.click(x, y)
+			}
 			redraw(hwnd)
 		}
+		return 0
+	case 0x0200, 0x0202:
+		if a.cableDrag {
+			var r rect
+			client.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+			if r.R > 0 && r.B > 0 {
+				a.cableEnd = cablePoint{max(18, min(342, int(int16(lp&0xffff))*W/int(r.R))), max(82, min(253, int(int16((lp>>16)&0xffff))*H/int(r.B)))}
+			}
+			if m == 0x0202 {
+				a.endCableDrag()
+				u("ReleaseCapture").Call()
+			}
+			redraw(hwnd)
+		}
+		return 0
+	case 0x0215:
+		a.cableDrag = false
 		return 0
 	case 0x0100:
 		switch wp {
@@ -572,7 +596,7 @@ func main() {
 	style := uintptr(0x00CA0000)
 	r := rect{0, 0, W, H}
 	adjust.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0)
-	title := wide("Wime | Bagir Network Lab v0.4")
+	title := wide("Wime | Bagir Network Lab v0.5")
 	hw, _, _ := create.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), style, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), 0, 0, inst, 0)
 	if hw == 0 {
 		return

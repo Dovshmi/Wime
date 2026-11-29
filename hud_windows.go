@@ -36,10 +36,9 @@ func (a *App) stats(dc uintptr) {
 		a.hits = append(a.hits, hit{263, 292, 79, 30, func() {
 			a.wifiView = !a.wifiView
 			a.expanded = false
-			if a.wifiView {
-				for _, s := range p.NetworkCommand("wifi scan") {
-					a.addLine(s)
-				}
+			a.scroll = 0
+			for _, s := range p.NetworkCommand("wifi scan") {
+				a.addLine(s)
 			}
 		}})
 	}
@@ -113,4 +112,32 @@ func (a *App) wifiScene(dc uintptr) {
 	}
 	label(dc, 24, 235, 312, 17, msg, "tiny", muted, 0)
 	label(dc, 24, 255, 312, 18, "CLI: wifi set 1 | 6 | 11   /   wifi scan", "small", mint, 1)
+}
+
+// Spectrum is a small bottom-panel instrument; the animated lab remains visible.
+func (a *App) inlineWiFi(dc uintptr) {
+	p := &a.pet
+	label(dc, 21, 383, 240, 16, "Wi-Fi scan / "+p.WiFiSource(), "tiny", muted, 0)
+	a.button(dc, 264, 382, 75, 18, "Console", "", mint, true, func() { a.wifiView = false })
+	for i, ch := range wifiChannels {
+		r := p.WiFiReading(ch)
+		x := 20 + i*107
+		c := meterColor(r.Quality)
+		bgc := uint32(0x243548)
+		if ch == p.Channel {
+			bgc = 0x285349
+		}
+		rounded(dc, x, 403, 102, 58, 7, bgc)
+		label(dc, x+5, 405, 92, 16, fmt.Sprintf("CH %d  %d%%", ch, r.Quality), "bold", c, 0)
+		rounded(dc, x+6, 424, 90, 5, 3, 0x101b29)
+		if r.Quality > 0 {
+			rounded(dc, x+6, 424, max(2, r.Quality*90/100), 5, 3, c)
+		}
+		label(dc, x+5, 431, 92, 16, fmt.Sprintf("Noise %d%%", r.Noise), "tiny", muted, 0)
+		if p.Owned["analyzer"] && ch == p.BestWiFi().Channel && r.Quality >= minWiFiQuality {
+			label(dc, x+5, 445, 92, 13, "Recommended", "tiny", mint, 0)
+		} else if ch == p.Channel {
+			label(dc, x+5, 445, 92, 13, "ACTIVE", "tiny", mint, 0)
+		}
+	}
 }

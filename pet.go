@@ -32,6 +32,7 @@ type Pet struct {
 	Accessory    string          `json:"accessory"`
 	Actions      int             `json:"actions"`
 	Games        int             `json:"games"`
+	CCNABests    map[string]int  `json:"ccna_bests,omitempty"`
 	SubnetBest   int             `json:"subnet_best,omitempty"`
 	TypingBest   int             `json:"typing_best,omitempty"`
 	Best         int             `json:"best"`
@@ -221,6 +222,7 @@ func (p *Pet) Reward(game string, score int) string {
 	p.Mood = clamp(p.Mood + 18)
 	p.Clean = clamp(p.Clean - 5)
 	p.Games++
+	p.ccnaRecord(game, score)
 	coins := 2 + score
 	xp := 4 + score
 	p.Coins += coins

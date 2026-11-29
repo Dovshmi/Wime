@@ -121,11 +121,11 @@ func (a *App) scene(dc uintptr) {
 	fill(dc, 81, 225, 179, 7, 0x65798b)
 	fill(dc, 91, 232, 5, 16, 0x405163)
 	fill(dc, 250, 232, 5, 16, 0x405163)
-	fill(dc, 76, 215, 52, 3, 0x4d8da2)
+	// Left uplink cable rendered from actual socket below.
 	fill(dc, 231, 215, 45, 3, 0x4d8da2)
 	if on && fault != "sfp" && fault != "ping" && fault != "routewrong" && fault != "admin" {
 		for i := 0; i < 4; i++ {
-			fill(dc, 77+int((ms/29+int64(i*13))%48), 214, 4, 4, mint)
+
 			fill(dc, 233+int((ms/31+int64(i*11))%39), 214, 4, 4, gold)
 		}
 	} else if fault != "" {
@@ -145,11 +145,27 @@ func (a *App) scene(dc uintptr) {
 	if p.Owned["lamp"] {
 		label(dc, 272, 207, 61, 15, "BOOST", "tiny", mint, 1)
 	}
+	if fault == "power" {
+		rounded(dc, 278, 208, 48, 14, 5, 0x54443c)
+		label(dc, 278, 208, 48, 14, "RESTORE", "tiny", gold, 1)
+		a.hits = append(a.hits, hit{271, 177, 63, 51, func() {
+			if p.Incident == nil || p.Incident.Kind != "power" {
+				return
+			}
+			before := p.DeviceIndex()
+			for _, line := range p.NetworkCommand("restore power") {
+				a.say(line, "win")
+			}
+			a.checkEvolution(before)
+			a.save()
+		}})
+	}
 	if p.Owned["backup"] {
 		pixelIcon(dc, "bolt", 319, 185, 1, gold)
 	}
 	// The hero gets the center of the stage and a much larger face.
 	a.drawDevice(dc, 171, 222, ms, true)
+	a.drawFiber(dc, ms, fault == "sfp", on)
 	if fault != "" {
 		c := pink
 		icon := "bolt"
@@ -232,12 +248,15 @@ func (a *App) scene(dc uintptr) {
 		a.hits = append(a.hits, hit{18, 255, 324, 23, func() {
 			a.setTab(0)
 			a.wifiView = false
-			a.expanded = true
+			a.expanded = false
 			a.scroll = 0
 			for _, line := range a.pet.NetworkCommand("diagnose") {
 				a.addLine(line)
 			}
 		}})
+	}
+	if fault == "sfp" {
+		status = "Drag loose fiber plug into SFP socket"
 	}
 	label(dc, 22, 255, 316, 23, status, "small", c, 1)
 }
@@ -277,7 +296,7 @@ func (a *App) drawDevice(dc uintptr, x, y int, ms int64, full bool) {
 		w = max(86, min(174, w*13/10))
 		h = max(68, h+26)
 	}
-	if full && !a.pet.Sleeping {
+	if full && !a.pet.Sleeping && !a.cableDrag {
 		y -= int(2 + 2*math.Sin(float64(ms)/260))
 		if a.pet.Incident != nil {
 			x += int(2 * math.Sin(float64(ms)/120))
@@ -287,6 +306,9 @@ func (a *App) drawDevice(dc uintptr, x, y int, ms int64, full bool) {
 		}
 	}
 	left, top := x-w/2, y-h
+	if full {
+		a.cablePort = cablePoint{left + 4, y - 19}
+	}
 	fill(dc, left-3, y, w+6, 3, 0x0b131b)
 	if full && (d.Shape == "home" || d.Shape == "tower") {
 		for _, xx := range []int{left + 5, left + w - 8} {
