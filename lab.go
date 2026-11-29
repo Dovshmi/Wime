@@ -108,7 +108,7 @@ func (p *Pet) LabCommand(c string) []string {
 		return r(p.labHint())
 	}
 	if p.Sleeping || kind == "power" {
-		return r("Console offline. Restore power / boot.")
+		return r("Console offline. Reconnect AC plug / boot.")
 	}
 	if kind == "hacker" {
 		return r("Management hijacked. Run lockout.")
@@ -134,7 +134,11 @@ func (p *Pet) LabCommand(c string) []string {
 		if kind == "sfp" {
 			state = "down / down"
 		}
-		return r("Gi0/0: "+state, "Gi0/1: up / up")
+		lan := "up / up"
+		if kind == "ethernet" || kind == "module" {
+			lan = "down / down"
+		}
+		return r("Gi0/0: "+state, "Gi0/1: "+lan)
 	}
 	if c == "show ip dns" || c == "show hosts" {
 		if kind == "dns" && !fixed {

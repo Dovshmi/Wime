@@ -77,7 +77,10 @@ func (a *App) drawFiber(dc uintptr, ms int64, disconnected, on bool) {
 	}
 }
 func (a *App) beginCableDrag(x, y int) bool {
-	if a.tab != 0 || !a.cableVisible || a.pet.Incident == nil || a.pet.Incident.Kind != "sfp" || a.pet.Sleeping || !nearCable(cablePoint{x, y}, a.cableLoose, 22) {
+	if a.tab != 0 || !a.cableVisible || !nearCable(cablePoint{x, y}, a.cableLoose, 22) {
+		return false
+	}
+	if _, ok := a.pet.Hardware(); !ok {
 		return false
 	}
 	a.cableDrag = true
@@ -86,18 +89,16 @@ func (a *App) beginCableDrag(x, y int) bool {
 }
 func (a *App) endCableDrag() {
 	a.cableDrag = false
-	if !a.cableVisible || a.tab != 0 || !nearCable(a.cableEnd, a.cablePort, 19) {
-		a.say("Fiber not seated. Drag it into the SFP socket.", "")
+	part, ok := a.pet.Hardware()
+	if !ok || !a.cableVisible || a.tab != 0 || !nearCable(a.cableEnd, a.cablePort, 19) {
+		a.say("Part not seated. Match it to the highlighted socket.", "")
 		return
 	}
 	before := a.pet.DeviceIndex()
-	r := a.pet.Resolved
-	msg := a.pet.ConnectSFP()
-	if a.pet.Resolved > r {
-		a.cableFlash = time.Now().Add(2 * time.Second)
-		a.say("SFP UP | optical signal restored", "win")
-		a.say(msg, "win")
-		a.checkEvolution(before)
-		a.save()
-	}
+	msg := a.pet.InstallPart(part.ID, part.Socket)
+	a.cableFlash = time.Now().Add(2 * time.Second)
+	a.say(part.Name+" seated / hardware restored", "win")
+	a.say(msg, "win")
+	a.checkEvolution(before)
+	a.save()
 }

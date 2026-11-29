@@ -25,6 +25,14 @@ func TestRFProfiles(t *testing.T) {
 					t.Fatal("antenna bypass")
 				}
 				p.NetworkCommand("reseat antenna")
+				if p.Incident == nil {
+					t.Fatal("CLI bypass")
+				}
+				p.InstallPart("antenna", "RF mount")
+				if p.Incident != nil {
+					t.Fatal("physical repair failed")
+				}
+				continue
 			}
 			b := p.BestWiFi()
 			if b.Quality < minWiFiQuality {

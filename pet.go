@@ -53,7 +53,7 @@ func (p *Pet) Level() int     { return p.Device().Level }
 func (p *Pet) Stage() string  { return p.Device().Name }
 func (p *Pet) State() string {
 	if p.Sleeping {
-		return "standby"
+		return "shutdown"
 	}
 	if p.Health < 40 {
 		return "fault"
@@ -95,27 +95,53 @@ func (p *Pet) Tick(now time.Time) {
 	for hours > 0 {
 		h := math.Min(hours, 0.25)
 		hours -= h
-		p.Hunger = clamp(p.Hunger - 3.5*h)
+		if p.Sleeping {
+			if p.Incident == nil || p.Incident.Kind != "power" {
+				rate := 1800.0 // +1% every 2 seconds; battery upgrades accelerate charging
+				if p.Owned["charger"] {
+					rate *= 1.5
+				}
+				if p.Owned["supercap"] {
+					rate *= 1.25
+				}
+				p.Energy = clamp(p.Energy + rate*h)
+			}
+			continue
+		}
+		trafficRate := 3.5
+		if p.Owned["buffer"] {
+			trafficRate *= .75
+		}
+		p.Hunger = clamp(p.Hunger - trafficRate*h)
 		cacheRate := 2.5
+		if p.Owned["scrubber"] {
+			cacheRate *= .75
+		}
 		if p.Owned["fan"] {
 			cacheRate *= .75
 		}
 		p.Clean = clamp(p.Clean - cacheRate*h)
-		if p.Sleeping {
-			p.Energy = clamp(p.Energy + 18*h)
-			p.Mood = clamp(p.Mood - 0.5*h)
-		} else {
-			powerRate := 3.0
-			if p.Owned["cooling"] {
-				powerRate *= .75
-			}
-			p.Energy = clamp(p.Energy - powerRate*h)
-			p.Mood = clamp(p.Mood - 3*h)
+		powerRate := 3.0
+		if p.Owned["cooling"] {
+			powerRate *= .75
 		}
+		if p.Owned["efficient"] {
+			powerRate *= .75
+		}
+		p.Energy = clamp(p.Energy - powerRate*h)
+		signalRate := 3.0
+		if p.Owned["filter"] {
+			signalRate *= .75
+		}
+		p.Mood = clamp(p.Mood - signalRate*h)
 		if p.Hunger < 20 || p.Clean < 20 || p.Energy < 12 {
 			p.Health = math.Max(10, p.Health-5*h)
-		} else if p.Incident == nil && p.Hunger > 55 && p.Clean > 55 && p.Energy > 45 {
-			p.Health = clamp(p.Health + 2*h)
+		} else if p.Recovering() {
+			rate := 600.0 // one heart per minute
+			if p.Owned["healthmon"] {
+				rate *= 1.5
+			}
+			p.Health = clamp(p.Health + rate*h)
 		}
 	}
 	p.RefreshMission(now)
@@ -133,13 +159,10 @@ func (p *Pet) Act(action string, now time.Time) string {
 		return "Management hijacked. Run lockout."
 	}
 	if action == "sleep" {
-		if !p.Sleeping && p.Incident != nil {
-			return "Resolve active fault before standby."
-		}
 		p.Sleeping = !p.Sleeping
 		if p.Sleeping {
-			p.Log("Device entered standby")
-			return "Standby enabled. Power recovering."
+			p.Log("Device shut down")
+			return "Shutdown complete. Charging while off."
 		}
 		return "Boot complete. Device online."
 	}
@@ -186,15 +209,7 @@ func (p *Pet) Act(action string, now time.Time) string {
 		p.Mood = clamp(p.Mood + 12)
 		p.XP += 2
 	case "heal":
-		if p.Health >= 95 {
-			return "Firmware is healthy."
-		}
-		if p.Coins < 8 {
-			return "Not enough coins."
-		}
-		p.Coins -= 8
-		p.Health = clamp(p.Health + 40)
-		p.XP += 3
+		return "Physical service only. Click SERVICE KIT in Home."
 	default:
 		return "Unknown action."
 	}
@@ -208,8 +223,6 @@ func (p *Pet) Act(action string, now time.Time) string {
 		return "Cache flushed."
 	case "pet":
 		return "PING reply: signal improved."
-	case "heal":
-		return "Firmware repaired."
 	}
 	return "Done."
 }
@@ -260,7 +273,20 @@ var Items = []Item{{"loft", "Access lab", "room", 0}, {"void", "Neon NOC", "room
 	{"fan", "Cooling fan", "furniture", 25}, {"monitor", "NOC monitor", "furniture", 30}, {"beacon", "Alarm beacon", "furniture", 18}, {"plant", "Rack plant", "furniture", 12},
 	{"analyzer", "RF analyzer", "furniture", 42}, {"spares", "Spare optics", "furniture", 32}, {"shield", "Security module", "furniture", 60}, {"scanner", "Malware scanner", "furniture", 45}, {"cooling", "Precision cooling", "furniture", 40}, {"backup", "Battery bank", "furniture", 55},
 	{"antenna", "High-gain antenna", "furniture", 35}, {"autochannel", "Smart channel module", "furniture", 55}, {"rfshield", "RF shielding", "furniture", 45},
-	{"expressive", "Playful face", "expression", 28}, {"neonface", "Neon face", "expression", 32}}
+	{"expressive", "Playful face", "expression", 28}, {"neonface", "Neon face", "expression", 32},
+	{"charger", "Fast charger", "furniture", 42},
+	{"supercap", "Supercapacitor", "furniture", 65},
+	{"buffer", "Packet buffer", "furniture", 30},
+	{"scrubber", "Cache scrubber", "furniture", 38},
+	{"efficient", "Efficient PSU", "furniture", 48},
+	{"healthmon", "Health monitor", "furniture", 45},
+	{"workbench", "Service bench", "furniture", 50},
+	{"thermal", "Thermal sensor", "furniture", 35},
+	{"ecc", "ECC memory", "furniture", 45},
+	{"lockclip", "Locking connectors", "furniture", 32},
+	{"armor", "Rugged chassis", "furniture", 75},
+	{"stabilizer", "Link stabilizer", "furniture", 60},
+	{"filter", "RF filter", "furniture", 40}}
 
 func (p *Pet) Equip(id string) string {
 	if p.Incident != nil && p.Incident.Kind == "hacker" {

@@ -31,7 +31,7 @@ func TestEvolutionPath(t *testing.T) {
 	}
 }
 func TestNetworkCommands(t *testing.T) {
-	for _, v := range []struct{ in, kind, arg string }{{"send burst", "care", "meal"}, {"ping", "care", "pet"}, {"flush", "care", "wash"}, {"repair", "care", "heal"}, {"standby", "sleep", ""}, {"boot", "wake", ""}, {"show levels", "levels", ""}, {"show version", "status", ""}, {"play firewall", "play", "dodge"}, {"buy patch", "equip", "shelf"}} {
+	for _, v := range []struct{ in, kind, arg string }{{"send burst", "care", "meal"}, {"ping", "care", "pet"}, {"flush", "care", "wash"}, {"repair", "network", "repair"}, {"shutdown -h now", "sleep", ""}, {"standby", "sleep", ""}, {"boot", "wake", ""}, {"show levels", "levels", ""}, {"show version", "status", ""}, {"play firewall", "play", "dodge"}, {"buy patch", "equip", "shelf"}} {
 		c := parseCommand(v.in)
 		if c.Kind != v.kind || c.Arg != v.arg {
 			t.Fatal(v, c)

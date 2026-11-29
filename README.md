@@ -1,8 +1,15 @@
-# WIME — BAGIR v0.5 — Hands-on Network Academy
+# WIME — BAGIR v0.6 — Hardware Workshop
 
 Portable Windows x64 game, 360 x 540 logical pixels. Extract ZIP and launch Wime.exe. No installation or dependencies. Unsigned executable. All networking and security operations are simulated locally; the CLI does not execute OS commands, contact devices, or alter real configuration. The same %APPDATA%/Bagir/network.json save is used as v4/v5. Back up that file if desired; don't run older versions concurrently.
 
-## Version 0.5 — Hands-on Network Academy
+## Version 0.6 — Hardware Workshop (current)
+- `shutdown -h now` shuts down the simulated device (never the PC); `boot` starts it again. Legacy `standby` / `sleep` still work as aliases. Power recharges at 1 percentage point per 2 seconds while shut down, including elapsed offline time (24-hour cap), provided AC is connected. Traffic, cache and signal decay pause during shutdown; active faults do not disappear.
+- Passive recovery: when online, fault-free and Traffic, Power, Cache OK and Wi-Fi quality are all at least 65%, gain one heart per minute. Keep the stats healthy rather than buying health via CLI.
+- Seven physical fault types: SFP fiber, AC plug, antenna, cooling fan, RAM, Ethernet and line module. Drag the loose part in Home into its highlighted socket. Wrong drops reset, correct drops restore hardware. CLI diagnostic commands remain, but `repair`, `heal`, `reseat sfp`, `reseat antenna` and `restore power` only give guidance; no physical event can be resolved with a command.
+- When health is 80% or lower and no fault is active, click SERVICE KIT (8 coins) to detach a random part and put it back. Restores 25 health points (+10 with Service bench); no coin or XP reward. The service part persists across saves.
+- 18 random incidents plus optional service, 39 shop items, 6 games and 13 evolution stages. New equipment: Fast charger, Supercapacitor, Packet buffer, Cache scrubber, Efficient PSU, Health monitor, Service bench, Thermal sensor, ECC memory, Locking connectors, Rugged chassis, Link stabilizer and RF filter. Owned equipment takes effect automatically. Values and hardware are fictional gameplay abstractions, not real repair guidance.
+
+## Version 0.5 — Hands-on Network Academy (historical)
 - Home keeps the animated lab visible when diagnosing incidents or scanning Wi-Fi. The lower console scrolls with the mouse wheel; Latest returns to the newest output. The Wi-Fi meter or `wifi scan` displays compact live channel quality/noise cards below the lab; use `wifi set 1|6|11` to change channels and Console to return to output.
 - SFP disconnection: drag the loose cyan fiber connector into the highlighted SFP socket on the router. A wrong drop returns it to its loose position; a correct drop restores optical link, animates link traffic and awards incident XP/coins once. `reseat sfp` only gives instructions. The UPS Restore control also supports a mouse-based power recovery; `restore power` still works. All equipment and networking are simulated (the optical socket is part of the fictional lab, not an exact model-specific hardware representation).
 - Four former reflex games are replaced with CCNA-style scenarios: Switching Lab (`play switching`), Routing Lab (`play routing`), IP Services (`play services`), and Security Lab (`play security`). Each has 10 questions, including a randomized scenario, shuffled answer choices, simple topology notation, three lives, 90 seconds, streak bonuses and explanations. Mouse or keys 1–4. Previous game command aliases now open the new corresponding games; legacy scores remain in the save, separate from new CCNA high scores.
@@ -16,7 +23,7 @@ Portable Windows x64 game, 360 x 540 logical pixels. Extract ZIP and launch Wime
 - CLI Sprint: 60-second copy-typing race, 32 commands across Cisco IOS, Juniper Junos, Alcatel/Nokia SR OS, Alcatel OmniSwitch AOS and FortiOS. Exact command words (case/whitespace normalized); Enter submits. Typo: retry; `skip` advances without points. Clipboard, history and autocomplete disabled during sprint. Both games have streak bonuses, XP, coins and persistent best scores.
 
 ## Troubleshooting
-The lab uses simplified IOS-style syntax regardless of current pet hardware. It is not a complete Cisco emulator. Game-only physical/security repair commands remain available for the other events. All commands are simulated.
+The lab uses simplified IOS-style syntax regardless of current pet hardware. It is not a complete Cisco emulator. Physical faults require mouse interaction; simulated security events use the CLI. All commands are simulated.
 
 Routing incident: `ping 8.8.8.8` -> `show ip route` -> `configure terminal` -> `ip route 0.0.0.0 0.0.0.0 <displayed gateway>` -> `end` -> `ping 8.8.8.8`. `renew wan` no longer fixes missing routes.
 
@@ -24,9 +31,9 @@ Interface incident: `show ip interface brief` -> `configure terminal` -> `interf
 
 DNS incident: `ping 8.8.8.8` may succeed while `ping example.com` fails. `show hosts` -> `configure terminal` -> `ip name-server 8.8.8.8` -> `end` -> `ping example.com`.
 
-Other incidents: Wi-Fi/RF interference (`show wifi`, `channel 1/6/11` choosing a clear channel), SFP (`show interfaces`, then physically drag the loose fiber plug into the highlighted socket in Home; `reseat sfp` is a hint only), power (`show power`, `restore power`), malware (`scan`, `quarantine`), hacker (`show security`, `lockout`). Hacker is 1% of random incidents and steals at most 16 coins per incident. First incident after 90 seconds online, next 120–240 seconds after resolution; health damage every 35 seconds while unresolved. No incident damage while closed. Ordinary offline care-stat decay remains. Ten hearts, no permanent death.
+Other incidents: Wi-Fi/RF interference (`show wifi`, `channel 1/6/11` choosing a clear channel), SFP (`show interfaces`, then physically drag the loose fiber plug into the highlighted socket in Home; `reseat sfp` is a hint only), power (`show power`, then drag the AC plug into the UPS input), malware (`scan`, `quarantine`), hacker (`show security`, `lockout`). Hacker is 1% of random incidents and steals at most 16 coins per incident. First incident after 90 seconds online, next 120–240 seconds after resolution; health damage every 35 seconds while unresolved. No incident damage while closed. Ordinary offline care-stat decay remains. Ten hearts, no permanent death.
 
-Care commands: `send`, `send burst`, `ping`, `flush`, `repair`, `standby`, `boot`. Arcade: `play subnet`, `play typing`, `play packets`, `play sequence`, `play route`, `play firewall`. `show levels`, `shop`, `help`, `log`, `hint`. Tab autocomplete and arrows for history outside CLI Sprint. Esc cancels a game.
+Care commands: `send`, `send burst`, `ping`, `flush`, `shutdown -h now`, `boot`. Arcade: `play subnet`, `play typing`, `play packets`, `play sequence`, `play route`, `play firewall`. `show levels`, `shop`, `help`, `log`, `hint`. Tab autocomplete and arrows for history outside CLI Sprint. Esc cancels a game.
 
 ## Command references
 Cisco IOS default routes: https://www.cisco.com/c/en/us/support/docs/ip/routing-information-protocol-rip/16448-default.html

@@ -80,6 +80,7 @@ func TestEconomyAndHealth(t *testing.T) {
 	p.Hunger = 70
 	p.Clean = 70
 	p.Energy = 80
+	p.Mood = 100
 	p.Tick(n.Add(25 * time.Hour))
 	if p.Health <= 10 {
 		t.Fatal(p.Health)

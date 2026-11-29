@@ -176,7 +176,7 @@ func (a *App) submit() {
 	case "sleep", "wake":
 		a.setTab(0)
 		if (c.Kind == "sleep") == a.pet.Sleeping {
-			a.say("Bagir is already "+map[bool]string{true: "in standby.", false: "online."}[a.pet.Sleeping], "")
+			a.say("Bagir is already "+map[bool]string{true: "shut down.", false: "online."}[a.pet.Sleeping], "")
 		} else {
 			a.act("sleep")
 		}
@@ -300,7 +300,7 @@ func (a *App) expandedConsole(dc uintptr) {
 func (a *App) shell(dc uintptr) {
 	card(dc, 12, 380, 336, 94)
 	if a.help {
-		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / repair / standby / boot", "play subnet / play typing / shop / mission", "wifi scan / wifi set 1|6|11 / wifi auto"}
+		rows := []string{"diagnose / hint / show ip route", "show ip interface brief / show hosts", "send / flush / shutdown -h now / boot", "play subnet / play typing / shop / mission", "wifi scan / wifi set 1|6|11 / wifi auto"}
 		for i, s := range rows {
 			label(dc, 20, 384+i*17, 320, 17, s, "mono", ink, 0)
 		}

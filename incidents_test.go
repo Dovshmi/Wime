@@ -12,6 +12,9 @@ import (
 
 func TestAllIncidents(t *testing.T) {
 	for _, d := range Faults {
+		if d.Weight == 0 {
+			continue
+		}
 		t.Run(d.Kind, func(t *testing.T) {
 			p := NewPet(time.Now())
 			p.startIncident(d.Kind)
@@ -29,17 +32,15 @@ func TestAllIncidents(t *testing.T) {
 			fix := d.Fix
 			if fix == "channel" {
 				p.NetworkCommand("channel 6")
-				if d.Kind == "antenna" {
-					p.NetworkCommand("reseat antenna")
-				} else if p.Incident == nil || p.WiFiQuality(6) >= minWiFiQuality {
+				if p.Incident == nil || p.WiFiQuality(6) >= minWiFiQuality {
 					t.Fatal("same channel fixed")
 				}
 				fix = "channel " + fmt.Sprint(p.BestWiFi().Channel)
 			}
 			if d.Kind == "ping" || d.Kind == "admin" || d.Kind == "dns" || d.Kind == "routewrong" || d.Kind == "dhcp" {
 				solveLab(&p, d.Kind)
-			} else if d.Kind == "sfp" {
-				p.ConnectSFP()
+			} else if part, ok := p.Hardware(); ok {
+				p.InstallPart(part.ID, part.Socket)
 			} else {
 				p.NetworkCommand(fix)
 			}
@@ -124,8 +125,8 @@ func TestNetworkDiagnostics(t *testing.T) {
 		d, _ := faultDef(kind)
 		if kind == "ping" {
 			solveLab(&p, kind)
-		} else if kind == "sfp" {
-			p.ConnectSFP()
+		} else if part, ok := p.Hardware(); ok {
+			p.InstallPart(part.ID, part.Socket)
 		} else {
 			p.NetworkCommand(d.Fix)
 		}

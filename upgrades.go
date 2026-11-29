@@ -8,6 +8,20 @@ import (
 type ShopDetail struct{ Category, Icon, Description string }
 
 var shopDetails = map[string]ShopDetail{
+	"charger":    {"Lab gear", "bolt", "50% faster shutdown charge"},
+	"supercap":   {"Lab gear", "bolt", "25% faster shutdown charge"},
+	"buffer":     {"Lab gear", "packet", "25% slower traffic drain"},
+	"scrubber":   {"Lab gear", "shield", "25% slower cache drain"},
+	"efficient":  {"Lab gear", "bolt", "25% slower power drain"},
+	"healthmon":  {"Lab gear", "heart", "50% faster passive healing"},
+	"workbench":  {"Lab gear", "port", "Service kit restores +10 HP"},
+	"thermal":    {"Defense", "spark", "Halves fan fault heart loss"},
+	"ecc":        {"Defense", "shield", "Halves memory fault HP loss"},
+	"lockclip":   {"Defense", "port", "Half LAN/module fault HP loss"},
+	"armor":      {"Defense", "shield", "25% less hardware HP loss"},
+	"stabilizer": {"Defense", "signal", "45s more between incidents"},
+	"filter":     {"Defense", "signal", "25% slower signal drain"},
+
 	"loft": {"Themes", "house", "Classic access lab"}, "void": {"Themes", "moon", "Violet neon atmosphere"}, "forest": {"Themes", "tree", "Deep green core lab"}, "ice": {"Themes", "drop", "Glacier blue rack room"}, "sunset": {"Themes", "star", "Warm amber atmosphere"},
 	"none": {"Face & LEDs", "heart", "Factory mint LEDs"}, "scarf": {"Face & LEDs", "heart", "Crimson LEDs"}, "crown": {"Face & LEDs", "crown", "Golden LEDs"}, "expressive": {"Face & LEDs", "spark", "Extra playful idle reactions"}, "neonface": {"Face & LEDs", "gem", "Violet display glow"},
 	"shelf": {"Lab gear", "port", "Patch panel on the wall"}, "tunnel": {"Lab gear", "packet", "Animated cable tray"}, "lamp": {"Lab gear", "bolt", "UPS: smaller power loss"}, "fan": {"Lab gear", "snow", "25% slower cache drain"}, "monitor": {"Lab gear", "terminal", "Live diagnostic wall screen"}, "beacon": {"Lab gear", "signal", "Animated alarm beacon"}, "plant": {"Lab gear", "tree", "A tiny plant for your rack"},

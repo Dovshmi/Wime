@@ -15,7 +15,7 @@ func (p *Pet) Face(anim string, ms int64) string {
 			return "hurt"
 		case "wifi", "army", "appliance", "congestion":
 			return "angry"
-		case "antenna":
+		case "antenna", "fan", "ram", "module", "ethernet":
 			return "frustrated"
 		default:
 			if p.Health < 25 {

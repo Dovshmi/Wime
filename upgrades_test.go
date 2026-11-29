@@ -11,7 +11,7 @@ import (
 func TestMarketAndUpgrades(t *testing.T) {
 	n := time.Now()
 	p := NewPet(n)
-	p.Coins = 1000
+	p.Coins = 3000
 	for _, it := range Items {
 		if shopDetails[it.ID].Category == "" {
 			t.Fatal(it.ID)

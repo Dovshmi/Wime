@@ -279,7 +279,7 @@ func (a *App) draw(dc uintptr) {
 	oval(dc, 30, 16, 5, 8, mint)
 	rounded(dc, 24, 26, 5, 3, 3, mint)
 	label(dc, 52, 3, 186, 24, "Bagir", "head", ink, 0)
-	label(dc, 53, 26, 188, 14, "WIME  /  v0.5", "tiny", muted, 0)
+	label(dc, 53, 26, 188, 14, "WIME  /  v0.6", "tiny", muted, 0)
 
 	card(dc, 250, 6, 98, 34)
 	pixelIcon(dc, "coin", 259, 15, 2, gold)
@@ -596,7 +596,7 @@ func main() {
 	style := uintptr(0x00CA0000)
 	r := rect{0, 0, W, H}
 	adjust.Call(uintptr(unsafe.Pointer(&r)), style, 0, 0)
-	title := wide("Wime | Bagir Network Lab v0.5")
+	title := wide("Wime | Bagir Network Lab v0.6")
 	hw, _, _ := create.Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), style, 0x80000000, 0x80000000, uintptr(r.R-r.L), uintptr(r.B-r.T), 0, 0, inst, 0)
 	if hw == 0 {
 		return

@@ -143,11 +143,7 @@ func (p *Pet) wifiCommand(cmd string) []string {
 		return r("Restore power / boot before switching.")
 	}
 	if cmd == "reseat antenna" {
-		if !p.rfFault() || p.Incident.Kind != "antenna" {
-			return r("Antenna connection is normal.")
-		}
-		p.Incident.AntennaFixed = true
-		return r("Antenna reseated. Run wifi scan, then wifi set <channel>.")
+		return r("Physical repair required. Drag antenna into RF mount.")
 	}
 	c := 0
 	if cmd == "wifi auto" {

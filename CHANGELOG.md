@@ -1,3 +1,11 @@
+# Wime v0.6 — Hardware Workshop
+
+- Simulated `shutdown -h now` / `boot`, fast shutdown power recovery and passive health regeneration with healthy stats.
+- Seven interactive physical incidents: fiber, AC, antenna, fan, memory, Ethernet and line module; physical fixes cannot be performed by CLI. Four new random incidents, 18 total.
+- Clickable Service kit for randomized physical maintenance, saved loose parts, and no repeat rewards.
+- Thirteen functional market upgrades (39 items total). Existing saves and all six network games retained.
+- Automated game-model tests and cross-compiled Windows executable; live GUI testing remains outstanding.
+
 # Wime v0.5 — Hands-on Network Academy
 
 - Persistent lab view during incident diagnosis and Wi-Fi scans; compact lower spectrum cards and scrollable CLI.

@@ -8,6 +8,7 @@ import (
 
 // All incidents are fictional. No commands contact real systems.
 type Incident struct {
+	Part           string `json:"part,omitempty"`
 	Kind           string `json:"kind"`
 	Elapsed        int    `json:"elapsed"`
 	BlockedChannel int    `json:"blocked_channel,omitempty"`
@@ -26,19 +27,24 @@ type FaultDef struct {
 }
 
 var Faults = []FaultDef{
-	{"wifi", "WI-FI INTERFERENCE", "Wi-Fi retries rising.", "wifi scan; wifi set 1/6/11", "channel", 13},
-	{"ping", "WAN UNREACHABLE", "8.8.8.8: request timed out.", "show ip route", "config-route", 15},
-	{"sfp", "SFP DISCONNECTED", "Optical link down / LOS.", "show interfaces; drag the optical plug to SFP port", "reseat sfp", 12},
-	{"power", "POWER OUTAGE", "Mains power lost. Battery running.", "show power; restore power", "restore power", 10},
+	{"wifi", "WI-FI INTERFERENCE", "Wi-Fi retries rising.", "wifi scan; wifi set 1/6/11", "channel", 9},
+	{"ping", "WAN UNREACHABLE", "8.8.8.8: request timed out.", "show ip route", "config-route", 11},
+	{"sfp", "SFP DISCONNECTED", "Optical link down / LOS.", "show interfaces; drag the optical plug to SFP port", "physical", 10},
+	{"power", "POWER OUTAGE", "Mains power lost. Battery running.", "show power; drag AC plug into UPS", "physical", 8},
 	{"army", "LOCAL RF INTERFERENCE", "Simulated military RF noise nearby.", "wifi scan; wifi set 1/6/11", "channel", 6},
 	{"malware", "MALWARE DETECTED", "CPU busy; cache overloaded.", "scan; quarantine", "quarantine", 5},
-	{"admin", "INTERFACE DOWN", "WAN interface disabled.", "show ip interface brief", "config-interface", 9},
-	{"dns", "DNS FAILURE", "Web names fail; IP may work.", "show hosts", "config-dns", 7},
-	{"routewrong", "WAN UNREACHABLE", "Internet pings time out; local gateway responds.", "show ip route", "config-route", 8},
-	{"dhcp", "CLIENT ADDRESS FAILURE", "LAN client has no IPv4 lease.", "show ip dhcp pool", "config-dhcp", 6},
+	{"admin", "INTERFACE DOWN", "WAN interface disabled.", "show ip interface brief", "config-interface", 7},
+	{"dns", "DNS FAILURE", "Web names fail; IP may work.", "show hosts", "config-dns", 6},
+	{"routewrong", "WAN UNREACHABLE", "Internet pings time out; local gateway responds.", "show ip route", "config-route", 7},
+	{"dhcp", "CLIENT ADDRESS FAILURE", "LAN client has no IPv4 lease.", "show ip dhcp pool", "config-dhcp", 5},
 	{"appliance", "APPLIANCE RF NOISE", "Wi-Fi retries spike near an appliance.", "wifi scan; choose link quality >=65%", "channel", 3},
 	{"congestion", "WI-FI CONGESTION", "Office airtime is overloaded.", "wifi scan; choose link quality >=65%", "channel", 3},
-	{"antenna", "ANTENNA FAULT", "All channels have weak signal despite low noise.", "wifi inspect; reseat antenna; wifi scan; wifi set", "channel", 2},
+	{"antenna", "ANTENNA FAULT", "All channels have weak signal despite low noise.", "wifi inspect; drag antenna into RF mount", "physical", 3},
+	{"fan", "COOLING FAN LOOSE", "Temperature rising; fan out of bay.", "Drag fan into fan bay.", "physical", 5},
+	{"ram", "MEMORY MODULE LOOSE", "Cache stability degraded.", "Drag memory into memory slot.", "physical", 5},
+	{"ethernet", "LAN CABLE UNPLUGGED", "LAN link down.", "Drag Ethernet plug into LAN socket.", "physical", 4},
+	{"module", "LINE MODULE LOOSE", "Expansion interface unavailable.", "Drag line module into expansion bay.", "physical", 2},
+	{"maintenance", "HARDWARE SERVICE", "Service kit opened.", "Match loose part to its socket.", "physical", 0},
 	{"hacker", "UNAUTHORIZED ACCESS", "Management hijacked; coins stolen!", "show security; lockout", "lockout", 1},
 }
 
@@ -68,6 +74,11 @@ func (p *Pet) InitIncidents() {
 		if _, ok := faultDef(p.Incident.Kind); !ok {
 			p.Incident = nil
 		} else {
+			if p.Incident.Kind == "maintenance" {
+				if _, ok := hardwareParts[p.Incident.Part]; !ok {
+					p.Incident.Part = "fan"
+				}
+			}
 			p.Incident.Elapsed = max(0, p.Incident.Elapsed)
 			p.Incident.Stolen = max(0, p.Incident.Stolen)
 			if !validChannel(p.Incident.BlockedChannel) {
@@ -100,6 +111,9 @@ func (p *Pet) damageIncident(initial bool) string {
 		return ""
 	}
 	i := p.Incident
+	if i.Kind == "maintenance" {
+		return ""
+	}
 	dmg := 5.0
 	if initial {
 		dmg = 10
@@ -120,6 +134,21 @@ func (p *Pet) damageIncident(initial bool) string {
 	case "ping", "admin", "dns", "routewrong", "dhcp":
 		p.Hunger = clamp(p.Hunger - 15)
 		p.Mood = clamp(p.Mood - 8)
+	case "fan":
+		p.Energy = clamp(p.Energy - 15)
+		if p.Owned["thermal"] {
+			dmg *= .5
+		}
+	case "ram":
+		p.Clean = clamp(p.Clean - 18)
+		if p.Owned["ecc"] {
+			dmg *= .5
+		}
+	case "ethernet", "module":
+		p.Hunger = clamp(p.Hunger - 18)
+		if p.Owned["lockclip"] {
+			dmg *= .5
+		}
 	case "sfp":
 		loss := 20.0
 		if p.Owned["spares"] {
@@ -155,6 +184,9 @@ func (p *Pet) damageIncident(initial bool) string {
 			i.Stolen += stolen
 			p.Log(fmt.Sprintf("Intruder stole %d coins!", stolen))
 		}
+	}
+	if p.Owned["armor"] && dIsPhysical(i.Kind) {
+		dmg *= .75
 	}
 	p.Health = max(10, p.Health-dmg)
 	if i.Kind == "hacker" {
@@ -200,11 +232,11 @@ func (p *Pet) resolveIncident() string {
 	switch i.Kind {
 	case "wifi", "army", "appliance", "congestion", "antenna":
 		p.Mood = clamp(p.Mood + 30)
-	case "ping", "sfp", "admin", "dns", "routewrong", "dhcp":
+	case "ping", "sfp", "admin", "dns", "routewrong", "dhcp", "ethernet", "module":
 		p.Hunger = clamp(p.Hunger + 25)
-	case "power":
+	case "power", "fan":
 		p.Energy = clamp(p.Energy + 35)
-	case "malware", "hacker":
+	case "malware", "hacker", "ram":
 		p.Clean = clamp(p.Clean + 35)
 	}
 	p.Health = clamp(p.Health + 10)
@@ -218,6 +250,9 @@ func (p *Pet) resolveIncident() string {
 	p.Resolved++
 	p.Incident = nil
 	p.NextIncident = 120 + rand.Intn(121)
+	if p.Owned["stabilizer"] {
+		p.NextIncident += 45
+	}
 	p.Log("Resolved: " + d.Name)
 	return fmt.Sprintf("RESOLVED! +%d coins / +%d XP", coins, xp)
 }
@@ -229,6 +264,15 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		kind = i.Kind
 	}
 	result := func(s ...string) []string { return s }
+	if cmd == "repair" || cmd == "heal" || cmd == "reseat sfp" || cmd == "reseat antenna" || cmd == "restore power" {
+		if part, ok := p.Hardware(); ok {
+			return result("Physical repair required.", "Drag "+part.Name+" into "+part.Socket+" in Home.")
+		}
+		return result("Physical service only. Use SERVICE KIT in Home if needed.")
+	}
+	if p.Sleeping && cmd != "show power" && cmd != "diagnose" && cmd != "show faults" && cmd != "ping 8.8.8.8" {
+		return result("Device shut down. Type boot.")
+	}
 	if kind == "dhcp" {
 		if r, ok := p.DHCPCommand(cmd); ok {
 			return r
@@ -262,7 +306,7 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 			}
 			return result("8.8.8.8: !!!!! | 0% loss", p.resolveIncident())
 		}
-		if p.Sleeping || kind == "ping" || kind == "routewrong" || kind == "admin" || kind == "sfp" || kind == "power" {
+		if p.Sleeping || kind == "ping" || kind == "routewrong" || kind == "admin" || kind == "sfp" || kind == "power" || kind == "ethernet" || kind == "module" {
 			return result("8.8.8.8: request timed out.", "5 probes sent, 0 received.")
 		}
 		return result("8.8.8.8: reply (simulated) | 0% loss")
@@ -272,6 +316,12 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		}
 		return result("No disconnected optical link.")
 	case "show interfaces":
+		if kind == "ethernet" {
+			return result("LAN: DOWN | Ethernet plug disconnected")
+		}
+		if kind == "module" {
+			return result("Expansion interface: unavailable | module loose")
+		}
 		if kind == "sfp" {
 			return result("SFP: DOWN | LOS detected", "RX optical signal: absent")
 		}
@@ -286,6 +336,9 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 		}
 		return result("SFP: UP | WAN: UP | LAN: UP")
 	case "show power":
+		if p.Sleeping && kind != "power" {
+			return result(fmt.Sprintf("Shutdown | charging | power %d%%", int(p.Energy)))
+		}
 		if kind == "power" {
 			return result("AC: DOWN | backup power active", "AC input: 0 V (simulated)")
 		}
@@ -305,9 +358,11 @@ func (p *Pet) NetworkCommand(cmd string) []string {
 	}
 	if i != nil {
 		d, _ := faultDef(kind)
-		if cmd == d.Fix && kind != "ping" && kind != "admin" && kind != "dns" && kind != "routewrong" && kind != "dhcp" {
+		if d.Fix != "physical" && cmd == d.Fix && kind != "ping" && kind != "admin" && kind != "dns" && kind != "routewrong" && kind != "dhcp" {
 			return result(p.resolveIncident())
 		}
 	}
 	return result("No matching fault for that action.")
 }
+
+func dIsPhysical(kind string) bool { _, ok := hardwareParts[kind]; return ok }

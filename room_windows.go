@@ -123,7 +123,7 @@ func (a *App) scene(dc uintptr) {
 	fill(dc, 250, 232, 5, 16, 0x405163)
 	// Left uplink cable rendered from actual socket below.
 	fill(dc, 231, 215, 45, 3, 0x4d8da2)
-	if on && fault != "sfp" && fault != "ping" && fault != "routewrong" && fault != "admin" {
+	if on && fault != "sfp" && fault != "ethernet" && fault != "module" && fault != "ping" && fault != "routewrong" && fault != "admin" {
 		for i := 0; i < 4; i++ {
 
 			fill(dc, 233+int((ms/31+int64(i*11))%39), 214, 4, 4, gold)
@@ -146,26 +146,60 @@ func (a *App) scene(dc uintptr) {
 		label(dc, 272, 207, 61, 15, "BOOST", "tiny", mint, 1)
 	}
 	if fault == "power" {
-		rounded(dc, 278, 208, 48, 14, 5, 0x54443c)
-		label(dc, 278, 208, 48, 14, "RESTORE", "tiny", gold, 1)
-		a.hits = append(a.hits, hit{271, 177, 63, 51, func() {
-			if p.Incident == nil || p.Incident.Kind != "power" {
-				return
+		label(dc, 272, 208, 61, 15, "AC LOST", "tiny", gold, 1)
+	}
+
+	if p.Owned["charger"] || p.Owned["supercap"] {
+		c := muted
+		if p.Sleeping && fault != "power" {
+			c = mint
+			if ms/350%2 == 0 {
+				c = gold
 			}
-			before := p.DeviceIndex()
-			for _, line := range p.NetworkCommand("restore power") {
-				a.say(line, "win")
-			}
-			a.checkEvolution(before)
-			a.save()
-		}})
+		}
+		pixelIcon(dc, "bolt", 278, 185, 1, c)
+	}
+	if p.Owned["healthmon"] {
+		pixelIcon(dc, "heart", 247, 88, 1, mint)
 	}
 	if p.Owned["backup"] {
 		pixelIcon(dc, "bolt", 319, 185, 1, gold)
 	}
 	// The hero gets the center of the stage and a much larger face.
 	a.drawDevice(dc, 171, 222, ms, true)
-	a.drawFiber(dc, ms, fault == "sfp", on)
+	// Small installed modules sit along the lower edge of the chassis, except the loose part.
+	part, _ := p.Hardware()
+	for j, id := range []string{"fan", "ram", "ethernet", "module"} {
+		if part.ID == id {
+			continue
+		}
+		pt := hardwareSocket(a.cablePort, id)
+		c := uint32(0x7895aa)
+		if on && (ms/220+int64(j))%4 != 0 {
+			c = mint
+		}
+		rounded(dc, pt.X-5, pt.Y-3, 10, 6, 2, 0x101923)
+		fill(dc, pt.X-3, pt.Y-1, 6, 2, c)
+	}
+	if part, ok := p.Hardware(); ok {
+		if part.ID != "sfp" {
+			a.drawFiber(dc, ms, false, on)
+		}
+		a.drawHardware(dc, ms, part)
+	} else {
+		a.drawFiber(dc, ms, false, on)
+	}
+	if fault == "" && !p.Sleeping && p.Health <= 80 {
+		a.button(dc, 177, 235, 83, 17, "SERVICE KIT", "", gold, true, func() { a.say(p.StartMaintenance(time.Now(), a.incidentRNG), "thinking"); a.save() })
+	} else if p.Sleeping {
+		text := fmt.Sprintf("CHARGE %d%%", int(p.Energy))
+		if fault == "power" {
+			text = "AC LOST"
+		}
+		label(dc, 175, 235, 86, 16, text, "tiny", mint, 1)
+	} else if p.Recovering() && p.Health < 100 {
+		label(dc, 175, 235, 86, 16, "HEALING +HP", "tiny", mint, 1)
+	}
 	if fault != "" {
 		c := pink
 		icon := "bolt"
@@ -234,9 +268,12 @@ func (a *App) scene(dc uintptr) {
 	}
 	status := a.status
 	if n.After(a.statusUntil) || status == "" {
-		status = map[string]string{"standby": "Standby / charging", "fault": "Firmware fault / repair", "low traffic": "Packet buffer low / send", "low power": "Power low / standby", "cache full": "Cache full / flush", "weak signal": "Weak signal / ping", "online": "Online / forwarding packets", "idle": "Idle / links operational"}[p.State()]
+		status = map[string]string{"shutdown": "Shutdown / charging - boot to wake", "fault": "Low health / service kit", "low traffic": "Packet buffer low / send", "low power": "Power low / shutdown -h now", "cache full": "Cache full / flush", "weak signal": "Weak signal / ping", "online": "Online / forwarding packets", "idle": "Idle / links operational"}[p.State()]
 		if p.Incident != nil {
 			status = "! " + p.IncidentName() + " / diagnose"
+			if part, ok := p.Hardware(); ok {
+				status = "DRAG " + part.Name + " > " + part.Socket
+			}
 		} else if !p.Sleeping && ms%18000 > 15000 {
 			status = []string{"Checking uplink...", "Scanning the network...", "All links stable."}[int(ms/18000)%3]
 		}
